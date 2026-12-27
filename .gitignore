@@ -1,0 +1,33 @@
+# User manga archives & media (never commit copyrighted chapters)
+*.cbz
+*.cbr
+*.pdf
+
+# Python backend runtime & weights
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.env
+backend/data/
+backend/models/
+
+# Next.js frontend build & deps
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+
+# Native C++ build, portable distribution & local model weights
+cpp/build/
+cpp/data/
+cpp/.env
+dist/
+samples/
+*.onnx
+*.tmp
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.user
+*.suo

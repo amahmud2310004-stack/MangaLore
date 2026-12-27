@@ -1,0 +1,32 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pydantic>=2.7
+pydantic-settings>=2.3
+python-dotenv>=1.0
+numpy>=1.26
+opencv-python-headless>=4.9
+Pillow>=10.3
+pymupdf>=1.24
+rapidocr>=3.0
+onnxruntime>=1.18
+wordninja>=2.0
+kokoro-onnx>=0.4
+edge-tts>=7.0
+google-genai>=1.20
+
+# --- Optional: ML panel detectors (uncomment the block you need) ---
+# PANEL_DETECTOR_MODE=yolo
+# onnxruntime>=1.18
+# PANEL_DETECTOR_MODE=magi  (multi-GB download on first run; GPU strongly recommended)
+# torch>=2.2
+# transformers>=4.41
+# einops
+# timm
+# shapely
+# pulp
+# scipy
+
+# --- Dev ---
+pytest>=8.0
+httpx>=0.27
