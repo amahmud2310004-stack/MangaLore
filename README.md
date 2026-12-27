@@ -5,7 +5,10 @@
   <p><strong>Emotional Manga Voice Reader — Standalone Native C++20 Windows Desktop App</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/C%2B%2B20-Native%20WIN32-C81038?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++20" />
+    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/latest">
+      <img src="https://img.shields.io/badge/Download-MangaLore--Setup--v2.0.0.exe-C81038?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Installer" />
+    </a>
+    <img src="https://img.shields.io/badge/C%2B%2B20-Native%20WIN32-1B233D?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++20" />
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-12182B?style=for-the-badge&logo=windows&logoColor=5EEAD4" alt="Windows x64" />
     <img src="https://img.shields.io/badge/AI%20Engine-ONNX%20Runtime%20(100%25%20Local)-FDE047?style=for-the-badge&logo=onnx&logoColor=090D16" alt="ONNX Runtime" />
     <img src="https://img.shields.io/badge/Runtime-Zero%20Python%20%C2%B7%20Zero%20Node-5EEAD4?style=for-the-badge&logoColor=090D16" alt="Zero Python / Zero Node" />
@@ -18,6 +21,10 @@
     emotion-tagged dialogue, Japanese &amp; written SFX separation, adaptive OST ambience, and local neural anime-dub voices.
   </p>
 
+  <p>
+    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/latest"><strong>⬇ Download Windows Installer (MangaLore-Setup-v2.0.0.exe · 242 MB)</strong></a>
+  </p>
+
   <br />
   <img src="docs/screenshots/mangalore-reader.png" alt="MangaLore Active Reader Showcase" width="100%" />
 </div>
@@ -26,6 +33,7 @@
 
 ## Table of Contents
 
+- [Download & Install (Windows 10/11 x64)](#download--install-windows-1011-x64)
 - [Showcase](#showcase)
 - [Why MangaLore?](#why-mangalore)
 - [Built for Every PC Worldwide (Hardware Auto-Scaling)](#built-for-every-pc-worldwide-hardware-auto-scaling)
@@ -43,6 +51,23 @@
 - [Project Structure](#project-structure)
 - [Troubleshooting & FAQ](#troubleshooting--faq)
 - [License](#license)
+
+---
+
+## Download & Install (Windows 10/11 x64)
+
+Download the prebuilt standalone Windows installer from **[GitHub Releases](https://github.com/amahmud2310004-stack/MangaLore/releases/latest)** — no Python, Node.js, Visual C++ Redistributable, or internet access required after install:
+
+| Asset | Size | Notes |
+| --- | --- | --- |
+| **[`MangaLore-Setup-v2.0.0.exe`](https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Setup-v2.0.0.exe)** | `242 MB` | Complete offline installer (C++20 desktop app + PP-OCRv5 + WD-ViT-Tagger-v3 INT8 + Kokoro-82M INT8 + PDFium + eSpeak-NG + offline fonts) |
+
+1. Run **`MangaLore-Setup-v2.0.0.exe`** (installs for your user in `%LOCALAPPDATA%\Programs\MangaLore` with **no admin prompt** required, or choose *Install for all users* if preferred).
+2. Optionally check **Create a desktop shortcut** and click **Finish** to launch **MangaLore** straight from the Start Menu or Desktop.
+3. Uninstall cleanly anytime from **Windows Settings → Installed Apps → MangaLore** (your Collections & saved reading progress in `%LOCALAPPDATA%\MangaLore` stay preserved).
+
+- **SHA-256 (`MangaLore-Setup-v2.0.0.exe`):** `B6ABEC75CE9260EF400FD2F1EB87A8ECA9FF32CF711847492D18586A81223C44`
+- **Windows SmartScreen note:** Because this open-source release is unsigned, Windows Defender SmartScreen may show *"Windows protected your PC"* on first run — click **More info → Run anyway** (or verify the SHA-256 above / build from source below).
 
 ---
 
@@ -230,6 +255,10 @@ powershell -ExecutionPolicy Bypass -File cpp\package_portable.ps1
 
 # 3. Launch the standalone desktop app
 .\dist\MangaLore\MangaLore.exe
+
+# 4. (Optional) Compile the standalone Windows Installer (.exe) via Inno Setup 6
+ISCC.exe cpp\installer\MangaLore.iss
+# Output: dist\MangaLore-Setup-v2.0.0.exe
 ```
 
 ### Developer CLI Flags (`MangaLore.exe`)
@@ -297,6 +326,7 @@ MangaLore/
 ├── cpp/                          # Standalone Native C++20 Desktop App
 │   ├── CMakeLists.txt            # Universal x86-64 WIN32 static build + libwebp
 │   ├── package_portable.ps1      # Creates portable dist/MangaLore/ bundle
+│   ├── installer/MangaLore.iss   # Inno Setup 6 script producing dist/MangaLore-Setup-v2.0.0.exe
 │   ├── resources/                # App icon (app.ico), Win32 resource script & manifest
 │   ├── assets/                   # OCR CTC dictionaries, 126k English lexicon, Kokoro IPA vocab
 │   ├── third_party/              # httplib, nlohmann/json, miniz, stb, libwebp, WebView2, PDFium, ORT header
