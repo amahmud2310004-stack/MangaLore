@@ -12,6 +12,9 @@ namespace koma {
 /** Initialize PP-OCRv5 ONNX sessions (det + en rec + optional multilingual server rec) & lexicons. */
 bool init_local_ocr();
 bool local_ocr_available();
+bool japanese_sfx_ocr_available();
+/** Reset cached OCR init flags so newly downloaded Japanese SFX or OCR models load immediately. */
+void reset_local_ocr();
 
 /** Stream PanelScripts incrementally in reading order:
  *  Runs whole-page PP-OCRv5 and whole-page WD-ViT scene baseline in parallel,

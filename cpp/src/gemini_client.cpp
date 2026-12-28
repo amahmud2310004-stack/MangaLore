@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <thread>
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -17,8 +18,10 @@
 #endif
 #include <windows.h>
 #include <winhttp.h>
+#endif
 
 #include "paths.hpp"
+#include "platform_hooks.hpp"
 #include "tts_kokoro.hpp"
 
 namespace koma {
@@ -119,7 +122,33 @@ GeminiClient::GeminiClient(std::string api_key, std::string vlm_model, std::stri
       tts_model_(std::move(tts_model)),
       language_(std::move(language)) {}
 
-std::string GeminiClient::post_json(const std::wstring& path_and_query, const std::string& body) const {
+bool GeminiClient::enabled() const {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    return !api_key_.empty();
+}
+std::string GeminiClient::vlm_model() const {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    return vlm_model_;
+}
+std::string GeminiClient::tts_model() const {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    return tts_model_;
+}
+std::string GeminiClient::language() const {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    return language_;
+}
+void GeminiClient::reconfigure(std::string api_key, std::string vlm_model, std::string tts_model, std::string language) {
+    std::lock_guard<std::mutex> lk(cfg_mu_);
+    api_key_ = std::move(api_key);
+    if (!vlm_model.empty()) vlm_model_ = std::move(vlm_model);
+    if (!tts_model.empty()) tts_model_ = std::move(tts_model);
+    if (!language.empty()) language_ = std::move(language);
+}
+
+std::string GeminiClient::post_json(const std::string& path_and_query, const std::string& body) const {
+#ifdef _WIN32
+    std::wstring wpath = utf8_to_wide(path_and_query);
     HINTERNET hSession = WinHttpOpen(L"KomaVoiceCpp/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                                      WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) throw std::runtime_error("WinHttpOpen failed");
@@ -136,7 +165,7 @@ std::string GeminiClient::post_json(const std::wstring& path_and_query, const st
     g.c = WinHttpConnect(hSession, L"generativelanguage.googleapis.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
     if (!g.c) throw std::runtime_error("WinHttpConnect failed");
 
-    g.r = WinHttpOpenRequest(g.c, L"POST", path_and_query.c_str(), nullptr, WINHTTP_NO_REFERER,
+    g.r = WinHttpOpenRequest(g.c, L"POST", wpath.c_str(), nullptr, WINHTTP_NO_REFERER,
                              WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     if (!g.r) throw std::runtime_error("WinHttpOpenRequest failed");
 
@@ -165,12 +194,31 @@ std::string GeminiClient::post_json(const std::wstring& path_and_query, const st
         throw std::runtime_error("Gemini HTTP " + std::to_string(status) + ": " + resp.substr(0, 240));
     }
     return resp;
+#else
+    if (!platform_hooks().http_post_json) {
+        throw std::runtime_error("HTTP POST bridge not available");
+    }
+    int status = 0;
+    std::string url = "https://generativelanguage.googleapis.com" + path_and_query;
+    std::string resp = platform_hooks().http_post_json(url, body, &status);
+    if (status < 200 || status >= 300) {
+        throw std::runtime_error("Gemini HTTP " + std::to_string(status) + ": " + resp.substr(0, 240));
+    }
+    return resp;
+#endif
 }
 
 PanelScript GeminiClient::generate_panel_script(const std::string& jpeg_path, int panel_index, int total_panels,
                                                 const std::string& direction, const std::vector<PanelScript>& previous,
                                                 const Cast& cast) {
-    if (!enabled()) throw std::runtime_error("GEMINI_API_KEY not configured");
+    std::string key, vmodel, lang;
+    {
+        std::lock_guard<std::mutex> lk(cfg_mu_);
+        key = api_key_;
+        vmodel = vlm_model_;
+        lang = language_;
+    }
+    if (key.empty()) throw std::runtime_error("GEMINI_API_KEY not configured");
     std::ifstream f(jpeg_path, std::ios::binary);
     if (!f) throw std::runtime_error("Panel image missing: " + jpeg_path);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
@@ -181,7 +229,7 @@ PanelScript GeminiClient::generate_panel_script(const std::string& jpeg_path, in
 
     std::ostringstream sys;
     sys << "You are a manga script supervisor preparing an expressive audio-drama script. "
-        << "Transcribe every meaningful spoken line in reading order (" << order_hint << ") in " << language_ << ". "
+        << "Transcribe every meaningful spoken line in reading order (" << order_hint << ") in " << lang << ". "
         << "Skip publisher credits and put Japanese/written SFX into sfx_events (never into lines). "
         << "If a panel only has ONE speaker across multiple bubbles, assign the EXACT SAME speaker to each. "
         << "Always include visual gender and age in speaker_archetype. "
@@ -205,7 +253,7 @@ PanelScript GeminiClient::generate_panel_script(const std::string& jpeg_path, in
         }}
     };
 
-    std::wstring path = utf8_to_wide("/v1beta/models/" + vlm_model_ + ":generateContent?key=" + api_key_);
+    std::string path = "/v1beta/models/" + vmodel + ":generateContent?key=" + key;
     std::string raw_resp = post_json(path, payload.dump());
     json rj = json::parse(raw_resp);
     std::string txt = rj["candidates"][0]["content"]["parts"][0]["text"].get<std::string>();
@@ -217,7 +265,13 @@ PanelScript GeminiClient::generate_panel_script(const std::string& jpeg_path, in
 
 std::string GeminiClient::synthesize_tts_to_file(const ScriptLine& line, const CastMember& member,
                                                  const std::string& out_dir, const std::string& panel_mood) {
-    if (!enabled()) throw std::runtime_error("GEMINI_API_KEY not configured");
+    std::string key, tmodel;
+    {
+        std::lock_guard<std::mutex> lk(cfg_mu_);
+        key = api_key_;
+        tmodel = tts_model_;
+    }
+    if (key.empty()) throw std::runtime_error("GEMINI_API_KEY not configured");
     std::error_code ec;
     fs::create_directories(out_dir, ec);
 
@@ -236,8 +290,8 @@ std::string GeminiClient::synthesize_tts_to_file(const ScriptLine& line, const C
     if (!line.delivery.empty()) pr << ", delivery: " << line.delivery;
     pr << ". Say only the quoted line:\n\"" << prepare_spoken_text(line.text) << "\"";
 
-    std::string key = fnv1a_hex("gemini|" + member.voice_id + "|" + pr.str());
-    fs::path out_path = fs::path(out_dir) / (key + ".wav");
+    std::string fkey = fnv1a_hex("gemini|" + member.voice_id + "|" + pr.str());
+    fs::path out_path = fs::path(out_dir) / (fkey + ".wav");
     if (fs::exists(out_path, ec)) return out_path.string();
 
     json payload = {
@@ -252,7 +306,7 @@ std::string GeminiClient::synthesize_tts_to_file(const ScriptLine& line, const C
         }}
     };
 
-    std::wstring path = utf8_to_wide("/v1beta/models/" + tts_model_ + ":generateContent?key=" + api_key_);
+    std::string path = "/v1beta/models/" + tmodel + ":generateContent?key=" + key;
     std::string raw_resp = post_json(path, payload.dump());
     json rj = json::parse(raw_resp);
 

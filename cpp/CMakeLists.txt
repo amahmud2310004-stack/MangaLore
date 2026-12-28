@@ -38,6 +38,7 @@ add_executable(MangaLore WIN32
     src/web_fetcher.cpp
     src/window_capture.cpp
     src/app_host.cpp
+    src/engine_server.cpp
     src/main.cpp
 )
 

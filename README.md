@@ -2,16 +2,20 @@
   <img src="docs/screenshots/logo.png" alt="MangaLore Emblem" width="96" height="96" />
 
   <h1>MANGALORE</h1>
-  <p><strong>Emotional Manga Voice Reader — Standalone Native C++20 Windows Desktop App</strong></p>
+  <p><strong>Emotional Manga Voice Reader — Standalone Native C++20 App for Windows, Android &amp; macOS (Coming Soon)</strong></p>
 
   <p>
-    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/latest">
+    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Setup-v2.0.0.exe">
       <img src="https://img.shields.io/badge/Download-MangaLore--Setup--v2.0.0.exe-C81038?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Installer" />
     </a>
-    <img src="https://img.shields.io/badge/C%2B%2B20-Native%20WIN32-1B233D?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++20" />
+    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Android-v2.0.0.apk">
+      <img src="https://img.shields.io/badge/Download-MangaLore--Android--v2.0.0.apk%20(31%20MB)-3DDC84?style=for-the-badge&logo=android&logoColor=090D16" alt="Download Android APK" />
+    </a>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-12182B?style=for-the-badge&logo=windows&logoColor=5EEAD4" alt="Windows x64" />
+    <img src="https://img.shields.io/badge/Platform-Android%208.0%2B%20(ARM64%20%2F%20ARMv7)-12182B?style=for-the-badge&logo=android&logoColor=3DDC84" alt="Android 8.0+" />
+    <img src="https://img.shields.io/badge/macOS-Coming%20Soon-2E3A59?style=for-the-badge&logo=apple&logoColor=white" alt="macOS Coming Soon" />
+    <img src="https://img.shields.io/badge/C%2B%2B20-Native%20WIN32%20%2F%20NDK-1B233D?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++20" />
     <img src="https://img.shields.io/badge/AI%20Engine-ONNX%20Runtime%20(100%25%20Local)-FDE047?style=for-the-badge&logo=onnx&logoColor=090D16" alt="ONNX Runtime" />
-    <img src="https://img.shields.io/badge/Runtime-Zero%20Python%20%C2%B7%20Zero%20Node-5EEAD4?style=for-the-badge&logoColor=090D16" alt="Zero Python / Zero Node" />
     <img src="https://img.shields.io/badge/License-MIT-FF8A9B?style=for-the-badge" alt="MIT License" />
   </p>
 
@@ -22,7 +26,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/latest"><strong>⬇ Download Windows Installer (MangaLore-Setup-v2.0.0.exe · 242 MB)</strong></a>
+    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Setup-v2.0.0.exe"><strong>⬇ Download Windows Installer (242 MB)</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Android-v2.0.0.apk"><strong>⬇ Download Android APK (31.1 MB)</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <strong>🍎 macOS (Coming Soon)</strong>
   </p>
 
   <br />
@@ -33,7 +41,8 @@
 
 ## Table of Contents
 
-- [Download & Install (Windows 10/11 x64)](#download--install-windows-1011-x64)
+- [Download & Install (Windows, Android & macOS)](#download--install-windows-android--macos)
+- [Android App (Kotlin + Native C++20 NDK Engine)](#android-app-kotlin--native-c20-ndk-engine)
 - [Showcase](#showcase)
 - [Why MangaLore?](#why-mangalore)
 - [Built for Every PC Worldwide (Hardware Auto-Scaling)](#built-for-every-pc-worldwide-hardware-auto-scaling)
@@ -54,20 +63,53 @@
 
 ---
 
-## Download & Install (Windows 10/11 x64)
+## Download & Install (Windows, Android & macOS)
 
-Download the prebuilt standalone Windows installer from **[GitHub Releases](https://github.com/amahmud2310004-stack/MangaLore/releases/latest)** — no Python, Node.js, Visual C++ Redistributable, or internet access required after install:
+Download prebuilt releases directly from **[GitHub Releases](https://github.com/amahmud2310004-stack/MangaLore/releases/latest)** — no Python, Node.js, or internet connection required after install:
 
-| Asset | Size | Notes |
-| --- | --- | --- |
-| **[`MangaLore-Setup-v2.0.0.exe`](https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Setup-v2.0.0.exe)** | `242 MB` | Complete offline installer (C++20 desktop app + PP-OCRv5 + WD-ViT-Tagger-v3 INT8 + Kokoro-82M INT8 + PDFium + eSpeak-NG + offline fonts) |
+| Platform | Asset | Size | Status & Notes |
+| --- | --- | --- | --- |
+| **Windows 10 / 11 (x64)** | **[`MangaLore-Setup-v2.0.0.exe`](https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Setup-v2.0.0.exe)** | `242 MB` | **Available** — Complete offline installer (C++20 desktop app + PP-OCRv5 + WD-ViT-Tagger-v3 INT8 + Kokoro-82M INT8 + PDFium + eSpeak-NG + offline fonts) |
+| **Android 8.0+ (ARM64 + ARMv7)** | **[`MangaLore-Android-v2.0.0.apk`](https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Android-v2.0.0.apk)** | `31.1 MB` | **Available** — Standalone native NDK C++20 app with bundled PP-OCRv5 Mobile + Android Offline TTS + Built-in Manga Web Browser + In-App Model Manager (Kokoro-82M / WD-ViT / JP SFX) |
+| **macOS (Apple Silicon & Intel)** | *Native `.dmg` installer* | — | **Coming Soon** — Native C++20 engine + `WKWebView` macOS desktop app on the roadmap |
 
+### Windows Install
 1. Run **`MangaLore-Setup-v2.0.0.exe`** (installs for your user in `%LOCALAPPDATA%\Programs\MangaLore` with **no admin prompt** required, or choose *Install for all users* if preferred).
 2. Optionally check **Create a desktop shortcut** and click **Finish** to launch **MangaLore** straight from the Start Menu or Desktop.
 3. Uninstall cleanly anytime from **Windows Settings → Installed Apps → MangaLore** (your Collections & saved reading progress in `%LOCALAPPDATA%\MangaLore` stay preserved).
 
+### Android Install
+1. Download **[`MangaLore-Android-v2.0.0.apk`](https://github.com/amahmud2310004-stack/MangaLore/releases/download/v2.0.0/MangaLore-Android-v2.0.0.apk)** onto your Android 8.0+ phone or tablet.
+2. Tap the APK to install (allow *Install unknown apps* if prompted).
+3. Open **MangaLore** — English PP-OCRv5 + Android Offline TTS work immediately; open **Studio → AI Models** anytime to download **Kokoro-82M Anime Voices**, **Japanese Katakana SFX**, or **WD-ViT-Tagger-v3**.
+
 - **SHA-256 (`MangaLore-Setup-v2.0.0.exe`):** `B6ABEC75CE9260EF400FD2F1EB87A8ECA9FF32CF711847492D18586A81223C44`
+- **SHA-256 (`MangaLore-Android-v2.0.0.apk`):** `A42F09007F9CFF865E8C7DB93BB0C823E3F752B7EF14EB0DCD1264927351A593`
 - **Windows SmartScreen note:** Because this open-source release is unsigned, Windows Defender SmartScreen may show *"Windows protected your PC"* on first run — click **More info → Run anyway** (or verify the SHA-256 above / build from source below).
+
+---
+
+## Android App (Kotlin + Native C++20 NDK Engine)
+
+MangaLore now runs **100% standalone offline on Android 8.0+ (`arm64-v8a` & `armeabi-v7a`)** by compiling the exact same C++20 engine (`cpp/src/`) natively via Android NDK alongside a mobile-first Kotlin host and Studio UI (`android/`):
+
+- **Lightweight ~31 MB APK (Works Out of the Box):** Bundles **PP-OCRv5 Mobile** (`12.6 MB`), the 60,000-word Kokoro IPA lexicon + G2P engine, 126k-word OCR repair lexicon, native `libwebp` + `stb_image` + `miniz` CBZ + Android `PdfRenderer` PDF engine, and built-in **Android Offline TextToSpeech** routed directly through the Studio Web Audio Engine (hall reverb, 14 anime SFX cues, and 7-scene auto-ducking OST ambience).
+- **In-App AI Model Manager (`Studio → AI Models`):** Download optional packs on demand with live progress — or import local `.onnx`/`.bin`/`.csv` files copied from your PC — with zero app restart:
+  - **Kokoro-82M Anime Dub Voices (`115 MB`)** — upgrades voices to all 30 blended neural anime-dub voices offline.
+  - **Japanese Katakana SFX OCR (`81 MB`)** — detects Japanese Katakana/Hiragana SFX and maps them to sound cues.
+  - **WD-ViT-Tagger-v3 Gender & Scene (`361 MB` / `93 MB INT8 import`)** — visual male/female/age voice casting & scene ambience.
+- **Built-in Manga Web Browser (`Web` tab):** Browse and log into MangaDex, MANGA Plus, WEBTOON, VIZ, or any manga site inside the app and tap **Capture & Voice** to read pages aloud with zero downloads, or stream MangaDex chapter URLs directly in memory.
+- **Background Audio Drama & File Integration:** Runs a Foreground Media Playback Service with lock-screen / notification **Play/Pause, Prev, Next** controls, touch swipe page turns (RTL/LTR aware), in-app **Gemini API Key** settings, and **Open with MangaLore** support for `.cbz`, `.pdf`, and images from Android Files.
+
+### Build the Android APK From Source
+
+```powershell
+# PowerShell (uses local JDK 17 + Android SDK/NDK 26 + Gradle 8.7 wrapper)
+powershell -ExecutionPolicy Bypass -File android\build_apk.ps1 -Variant release
+# Output: dist\MangaLore-Android-v2.0.0.apk (~31 MB, signed & ready to install)
+```
+
+Or open `android/` in **Android Studio**, or trigger the included GitHub Actions workflow ([`.github/workflows/android-build.yml`](.github/workflows/android-build.yml)) to build and upload the APK automatically in CI.
 
 ---
 
@@ -323,16 +365,25 @@ MangaLore/
 ├── start_cpp.bat                 # Auto-build & launch wrapper for native C++20 app
 ├── start.bat                     # Launcher for legacy Python + Next.js prototype
 ├── docs/screenshots/             # Live showcase screenshots & emblem
-├── cpp/                          # Standalone Native C++20 Desktop App
+├── .github/workflows/            # CI workflow building MangaLore Android APK automatically
+├── android/                      # Standalone Native Android App (Kotlin + NDK C++20)
+│   ├── build_apk.ps1             # One-command release/debug APK builder -> dist/MangaLore-Android-v2.0.0.apk
+│   └── app/src/main/
+│       ├── cpp/                  # Android NDK CMakeLists.txt & JNI PlatformHooks bridge
+│       ├── java/com/mangalore/app/ # MainActivity, NativeEngine, ModelManager, PlaybackService, WebMangaBrowserDialog, Pdf/Tts/Http bridges
+│       └── assets/               # Mobile Studio UI, bundled PP-OCRv5 Mobile, 60k Kokoro IPA lexicon
+├── cpp/                          # Standalone Native C++20 Desktop App & Shared Cross-Platform Core
 │   ├── CMakeLists.txt            # Universal x86-64 WIN32 static build + libwebp
 │   ├── package_portable.ps1      # Creates portable dist/MangaLore/ bundle
 │   ├── installer/MangaLore.iss   # Inno Setup 6 script producing dist/MangaLore-Setup-v2.0.0.exe
 │   ├── resources/                # App icon (app.ico), Win32 resource script & manifest
-│   ├── assets/                   # OCR CTC dictionaries, 126k English lexicon, Kokoro IPA vocab
+│   ├── assets/                   # OCR CTC dictionaries, 126k English lexicon, Kokoro IPA vocab & 60k IPA lexicon
 │   ├── third_party/              # httplib, nlohmann/json, miniz, stb, libwebp, WebView2, PDFium, ORT header
 │   ├── ui/                       # Single-file studio UI + precompiled offline Tailwind CSS & woff2 fonts
 │   └── src/
-│       ├── main.cpp              # Desktop entry, token-secured IPC, Collections, PreparseManager
+│       ├── engine_server.cpp     # Cross-platform HTTP/SSE/WAV loopback engine, Collections, PreparseManager, Settings & Models API
+│       ├── platform_hooks.hpp    # Platform abstraction hooks (Android HTTP/PDF/TTS/ModelManager)
+│       ├── main.cpp              # Windows desktop entry & CLI flags
 │       ├── app_host.cpp          # Native WIN32 window + embedded WebView2 + Edge fallback
 │       ├── window_capture.cpp    # Native Win32 PrintWindow/BitBlt browser window capture
 │       ├── sysinfo.hpp           # Automatic CPU/RAM tier detection & hardware scaling

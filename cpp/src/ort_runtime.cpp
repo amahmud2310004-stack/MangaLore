@@ -4,6 +4,10 @@
 #include <mutex>
 #include <stdexcept>
 
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
+
 #include "paths.hpp"
 
 namespace koma {
@@ -58,7 +62,11 @@ bool OrtRuntime::init(const std::string& dll_path) {
     if (attempted_) return false;
     attempted_ = true;
 
+    using GetApiBaseFn = const OrtApiBase*(ORT_API_CALL*)();
+    GetApiBaseFn get_base = nullptr;
     fs::path resolved;
+
+#ifdef _WIN32
     if (!dll_path.empty() && fs::exists(dll_path)) {
         resolved = dll_path;
     } else {
@@ -83,9 +91,19 @@ bool OrtRuntime::init(const std::string& dll_path) {
         return false;
     }
     dll_ = reinterpret_cast<void*>(mod);
+    get_base = reinterpret_cast<GetApiBaseFn>(GetProcAddress(mod, "OrtGetApiBase"));
+#else
+    void* mod = nullptr;
+    if (!dll_path.empty()) mod = dlopen(dll_path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!mod) mod = dlopen("libonnxruntime.so", RTLD_NOW | RTLD_LOCAL);
+    if (!mod) {
+        std::cerr << "[ORT] Failed to dlopen libonnxruntime.so: " << (dlerror() ? dlerror() : "unknown") << "\n";
+        return false;
+    }
+    dll_ = mod;
+    get_base = reinterpret_cast<GetApiBaseFn>(dlsym(mod, "OrtGetApiBase"));
+#endif
 
-    using GetApiBaseFn = const OrtApiBase*(ORT_API_CALL*)();
-    auto get_base = reinterpret_cast<GetApiBaseFn>(GetProcAddress(mod, "OrtGetApiBase"));
     if (!get_base) {
         std::cerr << "[ORT] OrtGetApiBase symbol missing\n";
         return false;
@@ -93,7 +111,7 @@ bool OrtRuntime::init(const std::string& dll_path) {
     const OrtApiBase* base = get_base();
     if (!base) return false;
 
-    // Request ORT_API_VERSION (20), falling back to 17 if older DLL
+    // Request ORT_API_VERSION (20), falling back to 17 if older runtime
     api_ = base->GetApi(ORT_API_VERSION);
     if (!api_) api_ = base->GetApi(17);
     if (!api_) {
@@ -109,7 +127,7 @@ bool OrtRuntime::init(const std::string& dll_path) {
         api_ = nullptr;
         return false;
     }
-    std::cout << "[ORT] Loaded " << (resolved.empty() ? "onnxruntime.dll" : resolved.string())
+    std::cout << "[ORT] Loaded " << (resolved.empty() ? "onnxruntime" : resolved.string())
               << " (API " << base->GetVersionString() << ")\n";
     return true;
 }
@@ -143,8 +161,12 @@ std::unique_ptr<OrtSessionHandle> OrtRuntime::create_session(const std::string& 
 
     auto handle = std::make_unique<OrtSessionHandle>();
     handle->api = api_;
+#ifdef _WIN32
     std::wstring wpath = utf8_to_wide(model_path);
     check(api_->CreateSession(env_, wpath.c_str(), opts, &handle->session), "CreateSession");
+#else
+    check(api_->CreateSession(env_, model_path.c_str(), opts, &handle->session), "CreateSession");
+#endif
 
     OrtAllocator* alloc = nullptr;
     check(api_->GetAllocatorWithDefaultOptions(&alloc), "GetAllocator");

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink_void">#090D16</color>
+    <color name="ink_panel">#12182B</color>
+    <color name="ink_elevated">#1B233D</color>
+    <color name="ink_border">#2E3A59</color>
+    <color name="ink_text">#F8FAFC</color>
+    <color name="ink_muted">#CBD5E1</color>
+    <color name="manga_crimson">#C81038</color>
+    <color name="manga_rose">#FF8A9B</color>
+    <color name="manga_gold">#FDE047</color>
+    <color name="manga_teal">#5EEAD4</color>
+</resources>

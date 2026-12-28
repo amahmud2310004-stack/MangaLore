@@ -1,9 +1,12 @@
 #include "book_reader.hpp"
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#include "../third_party/pdfium/fpdfview.h"
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -14,7 +17,7 @@
 #include <stdexcept>
 
 #include "../third_party/miniz.h"
-#include "../third_party/pdfium/fpdfview.h"
+#include "platform_hooks.hpp"
 
 namespace koma {
 
@@ -104,7 +107,8 @@ ImageBGR extract_cbz_page(const std::string& path, const std::string& entry_name
     }
 }
 
-// ---------------- Dynamic PDFium loader (zero static lib pain) ----------------
+// ---------------- Native PDF renderer (PDFium on Windows, Android PdfRenderer via PlatformHooks) ----------------
+#ifdef _WIN32
 namespace {
 struct PdfApi {
     HMODULE mod = nullptr;
@@ -219,6 +223,32 @@ ImageBGR render_pdf_page(const std::string& path, int page_index) {
     g_pdf.CloseDocument(doc);
     return out;
 }
+#else
+bool init_pdfium(const std::string& /*dll_path*/) {
+    return static_cast<bool>(platform_hooks().pdf_page_count) && static_cast<bool>(platform_hooks().pdf_render_bgr);
+}
+
+int inspect_pdf(const std::string& path) {
+    if (!platform_hooks().pdf_page_count) throw std::runtime_error("PDF renderer not initialized");
+    int count = platform_hooks().pdf_page_count(path);
+    if (count <= 0) throw std::runtime_error("Could not open PDF (invalid or empty)");
+    return count;
+}
+
+ImageBGR render_pdf_page(const std::string& path, int page_index) {
+    if (!platform_hooks().pdf_render_bgr) throw std::runtime_error("PDF renderer not initialized");
+    int w = 0, h = 0;
+    auto bgr = platform_hooks().pdf_render_bgr(path, page_index, &w, &h);
+    if (w <= 0 || h <= 0 || bgr.size() < static_cast<size_t>(w) * h * 3) {
+        throw std::runtime_error("Failed to render PDF page " + std::to_string(page_index + 1));
+    }
+    ImageBGR out;
+    out.width = w;
+    out.height = h;
+    out.data = std::move(bgr);
+    return out;
+}
+#endif
 
 std::string slugify_series(const std::string& title, const std::string& fallback) {
     std::string s;

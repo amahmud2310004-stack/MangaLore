@@ -170,6 +170,17 @@ bool init_panel_vision() {
     }
 }
 
+bool panel_vision_available() {
+    return init_panel_vision();
+}
+
+void reset_panel_vision() {
+    std::lock_guard<std::mutex> lk(g_vis_mu);
+    g_vis_sess.reset();
+    g_tag_index.clear();
+    g_vis_attempted = false;
+}
+
 PanelVisualTraits analyze_panel_visuals(const ImageBGR& panel_bgr) {
     PanelVisualTraits out;
     if (panel_bgr.empty() || !init_panel_vision()) return out;

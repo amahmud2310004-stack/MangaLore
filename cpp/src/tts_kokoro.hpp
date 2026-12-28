@@ -23,6 +23,8 @@ public:
 
     bool init();
     bool available();
+    /** Reset cached init state so newly downloaded/imported Kokoro model activates without restart. */
+    void reload();
 
     /** Synthesize line to cached WAV file in out_dir, returning path to WAV file. */
     std::string synthesize_to_file(const ScriptLine& line, const CastMember& member,

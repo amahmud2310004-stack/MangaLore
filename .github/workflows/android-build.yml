@@ -1,0 +1,73 @@
+name: Build MangaLore Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - "android/**"
+      - "cpp/src/**"
+      - "cpp/assets/**"
+      - "cpp/third_party/**"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-34
+            build-tools;34.0.0
+            ndk;26.3.11579264
+            cmake;3.22.1
+
+      - name: Ensure bundled PP-OCRv5 Mobile models exist
+        run: |
+          mkdir -p android/app/src/main/assets/models/ocr android/app/src/main/assets/assets android/app/src/main/assets/samples
+          if [ ! -f android/app/src/main/assets/models/ocr/ch_PP-OCRv5_det_mobile.onnx ]; then
+            curl -fL "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx" \
+              -o android/app/src/main/assets/models/ocr/ch_PP-OCRv5_det_mobile.onnx
+          fi
+          if [ ! -f android/app/src/main/assets/models/ocr/en_PP-OCRv5_rec_mobile.onnx ]; then
+            curl -fL "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.0/onnx/PP-OCRv5/rec/en_PP-OCRv5_rec_mobile.onnx" \
+              -o android/app/src/main/assets/models/ocr/en_PP-OCRv5_rec_mobile.onnx
+          fi
+          cp -f cpp/assets/* android/app/src/main/assets/assets/
+          if [ -f samples/sample_page_rtl.png ]; then
+            cp -f samples/sample_page_rtl.png android/app/src/main/assets/samples/
+          fi
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Build Release & Debug APKs (ARM64 + ARMv7 NDK C++20)
+        working-directory: android
+        run: ./gradlew assembleRelease assembleDebug --no-daemon
+
+      - name: Copy & Rename Release APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MangaLore-Android-v2.0.0.apk
+          ls -lh dist/MangaLore-Android-v2.0.0.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MangaLore-Android-APK
+          path: |
+            dist/MangaLore-Android-v2.0.0.apk
+            android/app/build/outputs/apk/debug/app-debug.apk

@@ -31,6 +31,8 @@ constexpr float kPi = 3.14159265358979323846f;
 
 std::mutex g_ocr_mu;
 bool g_ocr_attempted = false;
+std::mutex g_ch_mu;
+bool g_ch_attempted = false;
 std::unique_ptr<OrtSessionHandle> g_det_sess;
 std::unique_ptr<OrtSessionHandle> g_en_rec_sess;
 std::unique_ptr<OrtSessionHandle> g_ch_rec_sess;
@@ -984,12 +986,10 @@ static std::vector<OcrWordBox> run_raw_ocr(const ImageBGR& image_bgr) {
     // Lazy-loaded multilingual server recognizer (loaded on demand only if uncertain strips appear)
     auto ensure_ch_rec = [&]() -> bool {
         if (g_ch_rec_sess) return true;
-        static std::mutex ch_mu;
-        static bool ch_attempted = false;
-        std::lock_guard<std::mutex> lk(ch_mu);
+        std::lock_guard<std::mutex> lk(g_ch_mu);
         if (g_ch_rec_sess) return true;
-        if (ch_attempted) return false;
-        ch_attempted = true;
+        if (g_ch_attempted) return false;
+        g_ch_attempted = true;
         fs::path ch_rec_path = find_resource({
             "models/ocr/ch_PP-OCRv5_rec_server.onnx",
             "backend/.venv/Lib/site-packages/rapidocr/models/ch_PP-OCRv5_rec_server.onnx",
@@ -1738,6 +1738,30 @@ bool init_local_ocr() {
 
 bool local_ocr_available() {
     return init_local_ocr();
+}
+
+bool japanese_sfx_ocr_available() {
+    if (g_ch_rec_sess) return true;
+    return !find_resource({
+        "models/ocr/ch_PP-OCRv5_rec_server.onnx",
+        "backend/.venv/Lib/site-packages/rapidocr/models/ch_PP-OCRv5_rec_server.onnx",
+    }).empty();
+}
+
+void reset_local_ocr() {
+    {
+        std::lock_guard<std::mutex> lk(g_ch_mu);
+        g_ch_rec_sess.reset();
+        g_ch_attempted = false;
+    }
+    {
+        std::lock_guard<std::mutex> lk(g_ocr_mu);
+        if (!g_det_sess || !g_en_rec_sess) {
+            g_det_sess.reset();
+            g_en_rec_sess.reset();
+            g_ocr_attempted = false;
+        }
+    }
 }
 
 void run_ocr_page_streaming(const ImageBGR& page_bgr, const std::vector<Panel>& panels,

@@ -1,10 +1,12 @@
 #include "image.hpp"
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
 #include <wincodec.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -14,11 +16,20 @@
 
 #include <webp/decode.h>
 
+#ifndef _WIN32
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_SIMD
+#include "../third_party/stb_image.h"
+#endif
+
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../third_party/stb_image_write.h"
 
+#include "paths.hpp"
+
 namespace koma {
 
+#ifdef _WIN32
 namespace {
 
 struct ComInit {
@@ -41,6 +52,7 @@ struct ComPtr {
 };
 
 }  // namespace
+#endif
 
 namespace {
 
@@ -74,6 +86,7 @@ ImageBGR decode_image_memory(const uint8_t* bytes, size_t len) {
         ImageBGR webp;
         if (try_decode_webp(bytes, len, webp)) return webp;
     }
+#ifdef _WIN32
     ensure_com();
 
     ComPtr<IWICImagingFactory> factory;
@@ -134,6 +147,37 @@ ImageBGR decode_image_memory(const uint8_t* bytes, size_t len) {
         }
     }
     return out;
+#else
+    int w = 0, h = 0, comp = 0;
+    uint8_t* rgba = stbi_load_from_memory(bytes, static_cast<int>(len), &w, &h, &comp, 4);
+    if (!rgba || w <= 0 || h <= 0 || w > 20000 || h > 20000) {
+        if (rgba) stbi_image_free(rgba);
+        throw std::runtime_error("Unsupported or corrupt image format (PNG/JPG/WebP expected)");
+    }
+    ImageBGR out;
+    out.width = w;
+    out.height = h;
+    out.data.resize(static_cast<size_t>(w) * h * 3);
+    const size_t px_count = static_cast<size_t>(w) * h;
+    for (size_t i = 0; i < px_count; ++i) {
+        const uint8_t r = rgba[i * 4 + 0];
+        const uint8_t g = rgba[i * 4 + 1];
+        const uint8_t b = rgba[i * 4 + 2];
+        const uint8_t a = rgba[i * 4 + 3];
+        if (a == 255) {
+            out.data[i * 3 + 0] = b;
+            out.data[i * 3 + 1] = g;
+            out.data[i * 3 + 2] = r;
+        } else {
+            const int inv = 255 - a;
+            out.data[i * 3 + 0] = static_cast<uint8_t>((b * a + 255 * inv) / 255);
+            out.data[i * 3 + 1] = static_cast<uint8_t>((g * a + 255 * inv) / 255);
+            out.data[i * 3 + 2] = static_cast<uint8_t>((r * a + 255 * inv) / 255);
+        }
+    }
+    stbi_image_free(rgba);
+    return out;
+#endif
 }
 
 ImageBGR decode_image_file(const std::string& path) {
@@ -302,16 +346,13 @@ static void draw_rect_border(ImageBGR& img, int x1, int y1, int x2, int y2, int 
 }
 
 ImageBGR make_demo_manga_page() {
-    // Prefer pre-rendered rich sample if present beside the repo, else synthesize 6 crisp panels
-    const std::string candidates[] = {"samples/sample_page_rtl.png", "../samples/sample_page_rtl.png",
-                                      "../../samples/sample_page_rtl.png"};
-    for (const auto& p : candidates) {
-        std::ifstream f(p, std::ios::binary);
-        if (f) {
-            try {
-                return decode_image_file(p);
-            } catch (...) {
-            }
+    // Prefer pre-rendered rich sample if present beside the app/repo, else synthesize 6 crisp panels
+    fs::path sample = find_resource({"samples/sample_page_rtl.png", "../samples/sample_page_rtl.png",
+                                     "../../samples/sample_page_rtl.png"});
+    if (!sample.empty()) {
+        try {
+            return decode_image_file(sample.string());
+        } catch (...) {
         }
     }
     ImageBGR img;
@@ -330,15 +371,12 @@ ImageBGR make_demo_manga_page() {
 }
 
 ImageBGR make_demo_manga_spread() {
-    const std::string candidates[] = {"samples/sample_spread_rtl.png", "../samples/sample_spread_rtl.png",
-                                      "../../samples/sample_spread_rtl.png"};
-    for (const auto& p : candidates) {
-        std::ifstream f(p, std::ios::binary);
-        if (f) {
-            try {
-                return decode_image_file(p);
-            } catch (...) {
-            }
+    fs::path sample = find_resource({"samples/sample_spread_rtl.png", "../samples/sample_spread_rtl.png",
+                                     "../../samples/sample_spread_rtl.png"});
+    if (!sample.empty()) {
+        try {
+            return decode_image_file(sample.string());
+        } catch (...) {
         }
     }
     auto p = make_demo_manga_page();

@@ -26,6 +26,15 @@ samples/
 *.onnx
 *.tmp
 
+# Android Gradle & NDK build outputs
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/app/.cxx/
+*.apk
+*.aab
+
 # OS & editor junk
 .DS_Store
 Thumbs.db

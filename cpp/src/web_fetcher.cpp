@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 #include <regex>
 #include <stdexcept>
 #include <unordered_set>
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -14,9 +16,11 @@
 #endif
 #include <windows.h>
 #include <winhttp.h>
+#endif
 
 #include "../third_party/json.hpp"
 #include "paths.hpp"
+#include "platform_hooks.hpp"
 
 namespace koma {
 
@@ -86,6 +90,7 @@ bool looks_like_ui_junk_image(const std::string& url) {
 }  // namespace
 
 std::vector<uint8_t> http_get_bytes(const std::string& url, const std::string& referer, int* out_status) {
+#ifdef _WIN32
     std::wstring wurl = utf8_to_wide(url);
     URL_COMPONENTS uc{};
     uc.dwStructSize = sizeof(uc);
@@ -159,6 +164,23 @@ std::vector<uint8_t> http_get_bytes(const std::string& url, const std::string& r
         throw std::runtime_error("Remote URL returned HTTP " + std::to_string(status));
     }
     return body;
+#else
+    if (!platform_hooks().http_get) {
+        throw std::runtime_error("HTTP client bridge not available");
+    }
+    int status = 0;
+    auto body = platform_hooks().http_get(url, referer, &status);
+    if (out_status) *out_status = status;
+    if (status == 403 || status == 401 || status == 429 || status == 503) {
+        throw std::runtime_error("Site returned HTTP " + std::to_string(status) +
+                                 " (protected or rate-limited). Use the built-in Manga Browser tab to read live!");
+    }
+    if (status < 200 || status >= 300) {
+        throw std::runtime_error(status <= 0 ? "Network request failed (check connection or use built-in Manga Browser)"
+                                             : ("Remote URL returned HTTP " + std::to_string(status)));
+    }
+    return body;
+#endif
 }
 
 WebChapterInfo resolve_web_chapter(const std::string& raw_url) {

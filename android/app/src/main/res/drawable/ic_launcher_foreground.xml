@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="270"
+    android:viewportHeight="270">
+    <!-- Manga speech bubble silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 135,96 C 117,84 88,84 68,94 C 63,97 60,101 60,107 L 60,168 C 60,174 65,179 71,180 L 83,180 L 72,208 L 108,181 C 119,181 128,184 135,189 C 142,184 151,181 163,181 L 198,180 C 204,179 209,174 209,168 L 209,107 C 209,101 206,97 201,94 C 181,84 152,84 135,96 Z" />
+    <!-- Voice waveform equalizer bars -->
+    <path android:fillColor="#E11D48" android:pathData="M85,127 h8 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-12 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#F43F5E" android:pathData="M101,117 h8 a4,4 0 0 1 4,4 v32 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-32 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#F43F5E" android:pathData="M117,107 h8 a4,4 0 0 1 4,4 v52 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-52 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FB7185" android:pathData="M133,120 h8 a4,4 0 0 1 4,4 v26 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-26 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FB7185" android:pathData="M149,103 h8 a4,4 0 0 1 4,4 v60 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-60 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#F59E0B" android:pathData="M165,115 h8 a4,4 0 0 1 4,4 v36 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-36 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FDE047" android:pathData="M181,126 h8 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <!-- Manga sparkle -->
+    <path
+        android:fillColor="#FDE047"
+        android:pathData="M 206,66 C 208,76 211,79 221,81 C 211,83 208,86 206,96 C 204,86 201,83 191,81 C 201,79 204,76 206,66 Z" />
+</vector>

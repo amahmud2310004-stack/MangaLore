@@ -26,6 +26,9 @@ struct PanelVisualTraits {
 
 /** Initialize WD-ViT-Tagger-v3 INT8 ONNX model lazily (or explicitly at startup). */
 bool init_panel_vision();
+bool panel_vision_available();
+/** Reset cached init state so newly downloaded/imported WD-ViT models load immediately. */
+void reset_panel_vision();
 
 /** Classify character gender, age, facial emotion, scene ambience, and visual SFX in a panel crop. */
 PanelVisualTraits analyze_panel_visuals(const ImageBGR& panel_bgr);

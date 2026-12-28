@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MangaLore" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/manga_crimson</item>
+        <item name="colorSecondary">@color/manga_teal</item>
+        <item name="android:colorBackground">@color/ink_void</item>
+        <item name="android:statusBarColor">@color/ink_void</item>
+        <item name="android:navigationBarColor">@color/ink_void</item>
+        <item name="android:windowBackground">@color/ink_void</item>
+    </style>
+</resources>

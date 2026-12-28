@@ -25,7 +25,8 @@ namespace koma {
 
 namespace {
 
-// -------------------- eSpeak-NG dynamic C API --------------------
+#ifdef _WIN32
+// -------------------- eSpeak-NG dynamic C API (Windows) --------------------
 using EspeakInitFn = int(__cdecl*)(int output, int buflength, const char* path, int options);
 using EspeakSetVoiceFn = int(__cdecl*)(const char* name);
 using EspeakTextToPhonemesFn = const char*(__cdecl*)(const void** textptr, int textmode, int phonememode);
@@ -33,6 +34,7 @@ using EspeakTextToPhonemesFn = const char*(__cdecl*)(const void** textptr, int t
 constexpr int kEspeakAudioOutputSynchronous = 2;
 constexpr int kEspeakCharsUtf8 = 1;
 constexpr int kEspeakPhonemesIpa = 0x02;
+#endif
 
 std::mutex g_init_mu;
 bool g_init_attempted = false;
@@ -45,8 +47,12 @@ fs::path g_voices_npz_path;
 std::mutex g_voice_cache_mu;
 std::unordered_map<std::string, std::vector<float>> g_voice_styles;  // voice_name -> 510 * 256 floats
 
+#ifdef _WIN32
 std::mutex g_espeak_mu;
 EspeakTextToPhonemesFn g_espeak_phonemes = nullptr;
+#else
+std::unordered_map<std::string, std::string> g_ipa_lexicon;  // 60k-word eSpeak-NG English IPA lexicon
+#endif
 
 std::mutex g_file_locks_mu;
 std::unordered_map<std::string, std::shared_ptr<std::mutex>> g_file_locks;
@@ -250,6 +256,7 @@ const std::vector<float>* load_voice_matrix(const std::string& voice_name) {
     return &it->second;
 }
 
+#ifdef _WIN32
 /** Phonemize one text segment using espeak-ng while preserving Kokoro punctuation cues. */
 std::string phonemize_espeak(const std::string& text) {
     if (!g_espeak_phonemes || text.empty()) return "";
@@ -325,6 +332,243 @@ std::string phonemize_espeak(const std::string& text) {
     replace_substr(ipa_out, " …", "…");
     return ipa_out;
 }
+#else
+// -------------------- Built-in eSpeak-IPA Lexicon + Rule G2P (Android / POSIX) --------------------
+bool is_vowel_ch(char c) {
+    return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y';
+}
+
+std::string g2p_fallback_word(const std::string& w) {
+    // Clean English orthographic-to-Kokoro-IPA fallback for OOV manga names & neologisms
+    if (w.empty()) return "";
+    std::string out;
+    const size_t n = w.size();
+    bool stressed = false;
+    auto emit_vowel = [&](const char* v) {
+        if (!stressed) { out += "\xCB\x88"; stressed = true; }  // ˈ primary stress on first vowel
+        out += v;
+    };
+    auto starts = [&](size_t pos, const char* lit) -> bool {
+        size_t len = std::strlen(lit);
+        return pos + len <= n && w.compare(pos, len, lit) == 0;
+    };
+
+    for (size_t i = 0; i < n;) {
+        if (starts(i, "tion")) { out += "\xCA\x83\xC9\x99n"; i += 4; continue; }   // ʃən
+        if (starts(i, "sion")) { out += "\xCA\x92\xC9\x99n"; i += 4; continue; }   // ʒən
+        if (starts(i, "igh"))  { emit_vowel("a\xC9\xAA"); i += 3; continue; }      // aɪ
+        if (starts(i, "tch"))  { out += "\xCA\xA7"; i += 3; continue; }            // ʧ
+        if (starts(i, "dge"))  { out += "\xCA\xA4"; i += 3; continue; }            // ʤ
+        if (starts(i, "sh"))   { out += "\xCA\x83"; i += 2; continue; }            // ʃ
+        if (starts(i, "ch"))   { out += "\xCA\xA7"; i += 2; continue; }            // ʧ
+        if (starts(i, "th"))   { out += "\xCE\xB8"; i += 2; continue; }            // θ
+        if (starts(i, "ph"))   { out += "f"; i += 2; continue; }
+        if (starts(i, "ng"))   { out += "\xC5\x8B"; i += 2; continue; }            // ŋ
+        if (starts(i, "wh"))   { out += "w"; i += 2; continue; }
+        if (starts(i, "ck"))   { out += "k"; i += 2; continue; }
+        if (starts(i, "qu"))   { out += "kw"; i += 2; continue; }
+        if (starts(i, "kn") && i == 0) { out += "n"; i += 2; continue; }
+        if (starts(i, "wr") && i == 0) { out += "\xC9\xB9"; i += 2; continue; }
+        if (starts(i, "ee") || starts(i, "ea")) { emit_vowel("i\xCB\x90"); i += 2; continue; }
+        if (starts(i, "oo"))   { emit_vowel("u\xCB\x90"); i += 2; continue; }
+        if (starts(i, "ai") || starts(i, "ay")) { emit_vowel("e\xC9\xAA"); i += 2; continue; }
+        if (starts(i, "oa"))   { emit_vowel("o\xCA\x8A"); i += 2; continue; }
+        if (starts(i, "ou") || starts(i, "ow")) { emit_vowel("a\xCA\x8A"); i += 2; continue; }
+        if (starts(i, "oi") || starts(i, "oy")) { emit_vowel("\xC9\x94\xC9\xAA"); i += 2; continue; }
+        if (starts(i, "au") || starts(i, "aw")) { emit_vowel("\xC9\x94\xCB\x90"); i += 2; continue; }
+        if (starts(i, "ah"))   { emit_vowel("\xC9\x91\xCB\x90"); i += 2; continue; }
+        if (starts(i, "ar"))   { emit_vowel("\xC9\x91\xCB\x90\xC9\xB9"); i += 2; continue; }
+        if (starts(i, "er") || starts(i, "ir") || starts(i, "ur")) { emit_vowel("\xC9\x9A"); i += 2; continue; }
+        if (starts(i, "or"))   { emit_vowel("\xC9\x94\xCB\x90\xC9\xB9"); i += 2; continue; }
+
+        char c = w[i];
+        // Skip doubled consonants (e.g. tt -> t)
+        if (i + 1 < n && w[i + 1] == c && !is_vowel_ch(c)) { ++i; continue; }
+        // Silent trailing e (when preceded by consonant + earlier vowel)
+        if (c == 'e' && i + 1 == n && n >= 3 && stressed && !is_vowel_ch(w[i - 1])) { ++i; continue; }
+
+        bool open_syl = (i + 2 < n && !is_vowel_ch(w[i + 1]) && w[i + 2] == 'e' && i + 3 == n);
+        switch (c) {
+            case 'a': emit_vowel(open_syl ? "e\xC9\xAA" : (i + 1 == n ? "\xC9\x99" : "\xC3\xA6")); break;
+            case 'e': emit_vowel(open_syl ? "i\xCB\x90" : "\xC9\x9B"); break;
+            case 'i': emit_vowel(open_syl ? "a\xC9\xAA" : "\xC9\xAA"); break;
+            case 'o': emit_vowel(open_syl || i + 1 == n ? "o\xCA\x8A" : "\xC9\x91"); break;
+            case 'u': emit_vowel(open_syl ? "ju\xCB\x90" : "\xCA\x8C"); break;
+            case 'y':
+                if (i == 0) out += "j";
+                else emit_vowel(i + 1 == n ? "i" : "\xC9\xAA");
+                break;
+            case 'c':
+                out += (i + 1 < n && (w[i + 1] == 'e' || w[i + 1] == 'i' || w[i + 1] == 'y')) ? "s" : "k";
+                break;
+            case 'g':
+                out += (i + 1 < n && (w[i + 1] == 'e' || w[i + 1] == 'i' || w[i + 1] == 'y')) ? "\xCA\xA4" : "\xC9\xA1";
+                break;
+            case 'j': out += "\xCA\xA4"; break;
+            case 'r': out += "\xC9\xB9"; break;
+            case 'x': out += "ks"; break;
+            case 'q': out += "k"; break;
+            default:
+                if (std::isalpha(static_cast<unsigned char>(c))) out.push_back(c);
+                break;
+        }
+        ++i;
+    }
+    return out;
+}
+
+std::string number_to_words_ipa(const std::string& digits);
+
+std::string lookup_word_ipa(const std::string& raw_word) {
+    std::string w = to_lower_ascii(raw_word);
+    if (w.empty()) return "";
+    // Digits -> spoken English words
+    bool all_digits = std::all_of(w.begin(), w.end(), [](unsigned char c) { return std::isdigit(c); });
+    if (all_digits) return number_to_words_ipa(w);
+
+    auto it = g_ipa_lexicon.find(w);
+    if (it != g_ipa_lexicon.end()) return it->second;
+
+    // Possessive 's
+    if (w.size() > 2 && w.compare(w.size() - 2, 2, "'s") == 0) {
+        std::string stem = w.substr(0, w.size() - 2);
+        std::string base = lookup_word_ipa(stem);
+        if (!base.empty()) return base + "z";
+    }
+    // Strip apostrophe and retry
+    if (w.find('\'') != std::string::npos) {
+        std::string no_ap;
+        for (char c : w) if (c != '\'') no_ap.push_back(c);
+        auto it2 = g_ipa_lexicon.find(no_ap);
+        if (it2 != g_ipa_lexicon.end()) return it2->second;
+    }
+    // Common inflection suffixes -> stem lookup
+    if (w.size() > 4 && w.compare(w.size() - 3, 3, "ing") == 0) {
+        std::string s1 = w.substr(0, w.size() - 3);
+        if (auto f = g_ipa_lexicon.find(s1); f != g_ipa_lexicon.end()) return f->second + "\xC9\xAA\xC5\x8B";
+        if (auto f = g_ipa_lexicon.find(s1 + "e"); f != g_ipa_lexicon.end()) return f->second + "\xC9\xAA\xC5\x8B";
+    }
+    if (w.size() > 3 && w.compare(w.size() - 2, 2, "ed") == 0) {
+        std::string s1 = w.substr(0, w.size() - 2);
+        if (auto f = g_ipa_lexicon.find(s1); f != g_ipa_lexicon.end()) return f->second + "d";
+        if (auto f = g_ipa_lexicon.find(s1 + "e"); f != g_ipa_lexicon.end()) return f->second + "d";
+    }
+    if (w.size() > 3 && w.compare(w.size() - 2, 2, "ly") == 0) {
+        std::string s1 = w.substr(0, w.size() - 2);
+        if (auto f = g_ipa_lexicon.find(s1); f != g_ipa_lexicon.end()) return f->second + "li";
+    }
+    if (w.size() > 2 && w.back() == 's') {
+        std::string s1 = w.substr(0, w.size() - 1);
+        if (auto f = g_ipa_lexicon.find(s1); f != g_ipa_lexicon.end()) return f->second + "z";
+        if (w.size() > 3 && w.compare(w.size() - 2, 2, "es") == 0) {
+            std::string s2 = w.substr(0, w.size() - 2);
+            if (auto f = g_ipa_lexicon.find(s2); f != g_ipa_lexicon.end()) return f->second + "\xC9\xAAz";
+        }
+    }
+    return g2p_fallback_word(w);
+}
+
+std::string number_to_words_ipa(const std::string& digits) {
+    static const char* kOnes[] = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                                  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+                                  "seventeen", "eighteen", "nineteen"};
+    static const char* kTens[] = {"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"};
+    std::vector<std::string> words;
+    try {
+        long long n = std::stoll(digits);
+        if (n >= 0 && n < 20) {
+            words.push_back(kOnes[n]);
+        } else if (n >= 20 && n < 100) {
+            words.push_back(kTens[n / 10]);
+            if (n % 10) words.push_back(kOnes[n % 10]);
+        } else if (n >= 100 && n < 1000) {
+            words.push_back(kOnes[n / 100]);
+            words.push_back("hundred");
+            long long rem = n % 100;
+            if (rem >= 20) { words.push_back(kTens[rem / 10]); if (rem % 10) words.push_back(kOnes[rem % 10]); }
+            else if (rem > 0) words.push_back(kOnes[rem]);
+        } else {
+            for (char d : digits) if (d >= '0' && d <= '9') words.push_back(kOnes[d - '0']);
+        }
+    } catch (...) {
+        for (char d : digits) if (d >= '0' && d <= '9') words.push_back(kOnes[d - '0']);
+    }
+    std::string out;
+    for (size_t i = 0; i < words.size(); ++i) {
+        if (i) out.push_back(' ');
+        auto it = g_ipa_lexicon.find(words[i]);
+        out += (it != g_ipa_lexicon.end()) ? it->second : g2p_fallback_word(words[i]);
+    }
+    return out;
+}
+
+std::string phonemize_espeak(const std::string& text) {
+    if (text.empty()) return "";
+    std::string ipa_out;
+    size_t i = 0;
+    while (i < text.size()) {
+        // UTF-8 em-dash or ellipsis
+        if (i + 2 < text.size() && static_cast<unsigned char>(text[i]) == 0xE2 &&
+            static_cast<unsigned char>(text[i + 1]) == 0x80 &&
+            (static_cast<unsigned char>(text[i + 2]) == 0x94 || static_cast<unsigned char>(text[i + 2]) == 0xA6)) {
+            ipa_out.append(text, i, 3);
+            ipa_out.push_back(' ');
+            i += 3;
+            continue;
+        }
+        // Smart curly apostrophe (E2 80 99) -> handled inside words
+        unsigned char uc = static_cast<unsigned char>(text[i]);
+        if (std::isalnum(uc)) {
+            size_t start = i;
+            std::string tok;
+            while (i < text.size()) {
+                unsigned char c = static_cast<unsigned char>(text[i]);
+                if (std::isalnum(c) || c == '\'') {
+                    tok.push_back(static_cast<char>(c));
+                    ++i;
+                } else if (i + 2 < text.size() && c == 0xE2 && static_cast<unsigned char>(text[i + 1]) == 0x80 &&
+                           static_cast<unsigned char>(text[i + 2]) == 0x99) {
+                    tok.push_back('\'');
+                    i += 3;
+                } else {
+                    break;
+                }
+            }
+            (void)start;
+            std::string ph = lookup_word_ipa(tok);
+            if (!ph.empty()) {
+                if (!ipa_out.empty() && ipa_out.back() != ' ') ipa_out.push_back(' ');
+                ipa_out += ph;
+            }
+            continue;
+        }
+        char c = text[i];
+        if (c == '.' && i + 2 < text.size() && text[i + 1] == '.' && text[i + 2] == '.') {
+            ipa_out += "\xE2\x80\xA6 ";
+            i += 3;
+            continue;
+        }
+        if (c == '.' || c == '!' || c == '?' || c == ',' || c == ';' || c == ':' || c == '"' || c == '(' || c == ')') {
+            ipa_out.push_back(c);
+            ipa_out.push_back(' ');
+            ++i;
+            continue;
+        }
+        if (c == '-') {
+            if (!ipa_out.empty() && ipa_out.back() != ' ') ipa_out.push_back(' ');
+            ++i;
+            continue;
+        }
+        ++i;
+    }
+    replace_substr(ipa_out, " ,", ",");
+    replace_substr(ipa_out, " .", ".");
+    replace_substr(ipa_out, " !", "!");
+    replace_substr(ipa_out, " ?", "?");
+    replace_substr(ipa_out, " \xE2\x80\xA6", "\xE2\x80\xA6");
+    return ipa_out;
+}
+#endif
 
 std::vector<int64_t> ipa_to_tokens(const std::string& ipa) {
     std::vector<int64_t> ids;
@@ -498,6 +742,8 @@ bool KokoroTTS::init() {
         "assets/kokoro_vocab.json",
         "cpp/assets/kokoro_vocab.json",
     });
+
+#ifdef _WIN32
     fs::path espeak_dll = find_resource({
         "espeak-ng.dll",
         "bin/espeak-ng.dll",
@@ -513,6 +759,12 @@ bool KokoroTTS::init() {
         std::cerr << "[Kokoro] Missing Kokoro model, voices, vocab, or espeak-ng runtime\n";
         return false;
     }
+#else
+    if (model_path.empty() || voices_path.empty() || vocab_path.empty()) {
+        std::cerr << "[Kokoro] Kokoro model or voices pack not installed yet (download via Model Manager)\n";
+        return false;
+    }
+#endif
 
     // Load kokoro_vocab.json
     try {
@@ -527,6 +779,7 @@ bool KokoroTTS::init() {
         return false;
     }
 
+#ifdef _WIN32
     // Load espeak-ng.dll dynamically
     HMODULE emod = LoadLibraryW(espeak_dll.c_str());
     if (!emod) {
@@ -548,6 +801,25 @@ bool KokoroTTS::init() {
         return false;
     }
     e_voice("en-us");
+#else
+    // Load bundled 60k-word eSpeak-NG English IPA lexicon (zero native espeak-ng dependency)
+    if (g_ipa_lexicon.empty()) {
+        fs::path lex_path = find_resource({"assets/en_ipa_lexicon.tsv", "cpp/assets/en_ipa_lexicon.tsv"});
+        if (!lex_path.empty()) {
+            std::ifstream lf(lex_path);
+            std::string line;
+            g_ipa_lexicon.reserve(65000);
+            while (std::getline(lf, line)) {
+                size_t tab = line.find('\t');
+                if (tab != std::string::npos && tab > 0 && tab + 1 < line.size()) {
+                    std::string val = line.substr(tab + 1);
+                    if (!val.empty() && val.back() == '\r') val.pop_back();
+                    g_ipa_lexicon.emplace(line.substr(0, tab), std::move(val));
+                }
+            }
+        }
+    }
+#endif
 
     // Load Kokoro ONNX model
     auto& ort = OrtRuntime::instance();
@@ -559,12 +831,23 @@ bool KokoroTTS::init() {
         if (!g_kokoro_sess) return false;
         g_voices_npz_path = voices_path;
         g_ready = true;
-        std::cout << "[Kokoro] Loaded Kokoro-82M INT8 native C++ (" << g_vocab.size() << " IPA tokens, espeak-ng OK)\n";
+        std::cout << "[Kokoro] Loaded Kokoro-82M INT8 native C++ (" << g_vocab.size() << " IPA tokens)\n";
         return true;
     } catch (const std::exception& e) {
         std::cerr << "[Kokoro] ONNX init error: " << e.what() << "\n";
         return false;
     }
+}
+
+void KokoroTTS::reload() {
+    std::lock_guard<std::mutex> lk(g_init_mu);
+    g_kokoro_sess.reset();
+    {
+        std::lock_guard<std::mutex> vlk(g_voice_cache_mu);
+        g_voice_styles.clear();
+    }
+    g_ready = false;
+    g_init_attempted = false;
 }
 
 bool KokoroTTS::available() {

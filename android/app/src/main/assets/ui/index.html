@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>MangaLore — Emotional Manga Voice Reader</title>
+  <link rel="stylesheet" href="/assets/fonts.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
+  <style>
+    :root {
+      --ink-void: #090D16;
+      --ink-panel: #12182B;
+      --ink-elevated: #1B233D;
+      --ink-border: #2E3A59;
+      --ink-text: #F8FAFC;
+      --ink-muted: #CBD5E1;
+      --crimson: #C81038;
+      --rose: #FF8A9B;
+      --gold: #FDE047;
+      --teal: #5EEAD4;
+      --cream: #FFFDF7;
+    }
+    .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      letter-spacing: normal;
+      text-transform: none;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      -webkit-font-smoothing: antialiased;
+    }
+    [hidden] { display: none !important; }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--ink-void);
+      color: var(--ink-text);
+      touch-action: manipulation;
+    }
+    .app-shell {
+      height: 100dvh;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--ink-void);
+      overflow: hidden;
+    }
+    .manga-halftone {
+      background-image: radial-gradient(rgba(248, 250, 252, 0.06) 1.2px, transparent 1.2px);
+      background-size: 12px 12px;
+    }
+    .comic-shadow-crimson { box-shadow: 5px 5px 0px #C81038; }
+    .comic-shadow-gold { box-shadow: 3px 3px 0px #FDE047; }
+    .comic-shadow-ink { box-shadow: 4px 4px 0px #060911; }
+
+    /* Responsive layout: single-pane + bottom nav on phones; studio split on landscape tablets >=1024px */
+    .workspace {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .reader-pane {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--ink-void);
+      position: relative;
+    }
+    .inspector-pane {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      background: var(--ink-panel);
+      overflow: hidden;
+    }
+    body[data-mobile-view="inspector"] .reader-pane { display: none; }
+    body[data-mobile-view="inspector"] .inspector-pane { display: flex; }
+
+    .mobile-bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-top: 2px solid var(--ink-border);
+      background: var(--ink-panel);
+      flex-shrink: 0;
+      z-index: 30;
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 7px 2px 8px;
+      color: var(--ink-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      border-top: 2px solid transparent;
+      position: relative;
+    }
+    .nav-btn.active {
+      color: var(--gold);
+      border-top-color: var(--gold);
+      background: rgba(253, 224, 71, 0.06);
+    }
+    .nav-btn .material-symbols-outlined { font-size: 20px; }
+    .desktop-inspector-tabs { display: none; }
+
+    @media (min-width: 1024px) {
+      .workspace { flex-direction: row; }
+      .reader-pane {
+        display: flex !important;
+        flex: 2 1 0%;
+        border-right: 2px solid var(--ink-border);
+      }
+      .inspector-pane {
+        display: flex !important;
+        width: 390px;
+        flex: 0 0 390px;
+      }
+      .mobile-bottom-nav { display: none; }
+      .desktop-inspector-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+    }
+
+    /* Manga stage camera */
+    .camera-layer {
+      position: relative;
+      transform-origin: 0 0;
+      will-change: transform;
+      transition: transform 340ms cubic-bezier(.22, 1, .36, 1);
+      display: inline-block;
+      line-height: 0;
+    }
+    .camera-layer img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 4px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, .75);
+    }
+    .overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .panel-hit {
+      pointer-events: all;
+      cursor: pointer;
+      fill: transparent;
+      stroke: transparent;
+      transition: stroke .15s;
+    }
+    .panel-hit.active {
+      stroke: #C81038;
+      stroke-width: 3.5;
+      filter: drop-shadow(0 0 8px rgba(200, 16, 56, 0.9));
+    }
+
+    /* Utility styles for chips, scrollable toolbars & cards */
+    .h-scroll-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      white-space: nowrap;
+    }
+    .h-scroll-bar::-webkit-scrollbar { display: none; }
+    .subtab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 10px 12px 0;
+      flex-shrink: 0;
+    }
+    .subtab-btn {
+      padding: 7px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--ink-border);
+      background: var(--ink-void);
+      color: var(--ink-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .subtab-btn.active {
+      background: var(--crimson);
+      border-color: var(--cream);
+      color: var(--ink-text);
+    }
+    .progress-bar-track {
+      height: 7px;
+      border-radius: 99px;
+      background: var(--ink-void);
+      border: 1px solid var(--ink-border);
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #C81038, #FDE047, #5EEAD4);
+      transition: width 0.25s ease;
+    }
+    .field-input {
+      width: 100%;
+      background: var(--ink-void);
+      color: var(--ink-text);
+      border: 1.5px solid var(--ink-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .field-input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+  </style>
+</head>
+<body data-mobile-view="reader" class="font-body antialiased">
+
+<div class="app-shell">
+  <!-- Hidden native file pickers (wired via Android WebChromeClient.onShowFileChooser) -->
+  <input id="fileInput" type="file" accept=".png,.jpg,.jpeg,.webp,.cbz,.pdf,application/pdf,application/zip,image/*" hidden />
+  <input id="colFilesInput" type="file" accept=".cbz,.pdf,application/pdf,application/zip" multiple hidden />
+
+  <!-- Compact Top Header -->
+  <header class="shrink-0 border-b-2 border-ink-border bg-ink-panel px-3 py-2 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 shrink-0 rounded-lg bg-ink-void border-2 border-paper-cream flex items-center justify-center overflow-hidden -rotate-3">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="165 40 270 272" class="w-7 h-7" role="img" aria-label="MangaLore">
+          <defs>
+            <linearGradient id="mlBg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#1E1B4B"></stop>
+              <stop offset="100%" stop-color="#090D16"></stop>
+            </linearGradient>
+            <linearGradient id="mlGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#E11D48"></stop>
+              <stop offset="100%" stop-color="#F59E0B"></stop>
+            </linearGradient>
+          </defs>
+          <rect x="170" y="46" width="260" height="260" rx="60" fill="url(#mlBg)"></rect>
+          <path d="M 300 120 C 278 106, 240 105, 214 118 C 208 121, 205 127, 205 134 L 205 212 C 205 220, 211 226, 219 227 L 234 227 L 220 264 L 266 229 C 279 229, 291 232, 300 238 C 309 232, 321 229, 336 229 L 381 227 C 389 226, 395 220, 395 212 L 395 134 C 395 127, 392 121, 386 118 C 360 105, 322 106, 300 120 Z" fill="#FFFFFF"></path>
+          <g fill="url(#mlGrad)">
+            <rect x="235" y="159" width="11" height="24" rx="5.5"></rect>
+            <rect x="255" y="146" width="11" height="50" rx="5.5"></rect>
+            <rect x="275" y="133" width="11" height="76" rx="5.5"></rect>
+            <rect x="295" y="150" width="11" height="42" rx="5.5"></rect>
+            <rect x="315" y="128" width="11" height="86" rx="5.5"></rect>
+            <rect x="335" y="144" width="11" height="54" rx="5.5"></rect>
+            <rect x="355" y="158" width="11" height="26" rx="5.5"></rect>
+          </g>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="font-display text-xl tracking-wide leading-snug text-ink-text truncate">
+          MANGA<span class="text-manga-rose">LORE</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="document.getElementById('fileInput').click()" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-manga-crimson text-ink-text border border-paper-cream rounded-lg font-body text-xs font-bold">
+        <span class="material-symbols-outlined text-sm">folder_open</span>
+        <span>Open</span>
+      </button>
+
+      <!-- RTL / LTR Compact Toggle -->
+      <div class="inline-flex items-center p-0.5 bg-ink-void border border-ink-border rounded-lg gap-0.5">
+        <button id="dirRtl" type="button" onclick="setDirection('rtl')" class="px-2 py-1 rounded-md bg-manga-crimson text-ink-text font-mono text-[11px] font-bold">RTL</button>
+        <button id="dirLtr" type="button" onclick="setDirection('ltr')" class="px-2 py-1 rounded-md text-ink-muted font-mono text-[11px] font-bold">LTR</button>
+      </div>
+
+      <!-- Engine Status Pill -> jumps to Studio/Models -->
+      <button type="button" onclick="openMobileSection('studio','models')" class="inline-flex items-center gap-1 px-2 py-1.5 bg-ink-void border border-ink-border rounded-lg font-mono text-[10px] text-ink-muted">
+        <span id="healthDot" class="w-2 h-2 rounded-full bg-manga-teal shrink-0"></span>
+        <span id="healthShort">C++20</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Chapter / Multi-Page Bar (shown for CBZ / PDF / Web chapters) -->
+  <div id="bookBar" hidden class="shrink-0 border-b border-ink-border bg-ink-elevated px-3 py-1.5 h-scroll-bar text-xs">
+    <button id="btnPrevPage" type="button" onclick="goBookPage(state.bookPageIndex - 1)" class="px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-xs font-bold disabled:opacity-40">◀</button>
+    <span class="font-mono text-xs text-ink-text font-bold px-1">
+      p.<span id="pageNumLabel">1</span>/<span id="bookTotal">1</span>
+    </span>
+    <button id="btnNextPage" type="button" onclick="goBookPage(state.bookPageIndex + 1)" class="px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-xs font-bold disabled:opacity-40">▶</button>
+    <span id="bookTitle" class="font-body font-bold text-ink-muted max-w-[155px] truncate">Manga</span>
+    <span id="preparsePill" class="px-2 py-0.5 rounded-full bg-ink-void border border-manga-gold/50 font-mono text-[10px] font-bold text-manga-gold">⚡ 0/0</span>
+    <button id="btnAutoNext" type="button" onclick="toggleAutoNext()" class="px-2 py-1 rounded-md bg-manga-crimson border border-paper-cream font-mono text-[10px] font-bold text-ink-text">Auto-Next</button>
+    <button id="btnFinishChapter" type="button" onclick="finishCurrentChapter(false)" class="px-2 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[10px] font-bold text-manga-teal">Finish &amp; Free</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+
+    <!-- READER CANVAS PANE -->
+    <section class="reader-pane manga-halftone">
+      <!-- Viewer Options Strip -->
+      <div class="shrink-0 px-3 py-1.5 border-b border-ink-border bg-ink-panel h-scroll-bar">
+        <button id="modeFull" type="button" onclick="setViewMode('full')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[11px] text-ink-muted">Full Page</button>
+        <button id="modeZoom" type="button" onclick="setViewMode('auto-zoom')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[11px] text-ink-muted">Auto-Zoom</button>
+        <button id="btnPeekZoom" type="button" onclick="togglePeekZoom()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[11px] text-ink-muted">Zoom</button>
+        <button id="btnSpotlight" type="button" onclick="toggleOpt('spotlight')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-manga-crimson border border-paper-cream font-mono text-[11px] font-bold text-ink-text">Spotlight</button>
+        <button id="btnDebugNums" type="button" onclick="toggleOpt('debugNums')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[11px] text-ink-muted">#s</button>
+        <button id="btnPath" type="button" onclick="toggleOpt('showPath')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[11px] text-ink-muted">Path</button>
+        <span id="stageInfo" class="ml-auto font-mono text-[10px] text-ink-muted pl-2"></span>
+      </div>
+
+      <!-- Stage Viewport (supports swipe page turn, tap panel, double-tap zoom) -->
+      <div id="viewport" class="flex-1 min-h-0 relative overflow-hidden flex items-center justify-center p-2.5 select-none">
+
+        <!-- Welcome / Empty Hero Card -->
+        <div id="emptyState" class="relative max-w-md w-full bg-ink-panel border-2 border-paper-cream rounded-2xl p-6 text-center comic-shadow-crimson flex flex-col items-center gap-4">
+          <div class="px-3 py-1 bg-manga-gold text-paper-ink font-mono text-[11px] font-bold uppercase rounded-sm -rotate-1">
+            Offline C++20 Android Engine
+          </div>
+          <h1 class="font-display text-3xl tracking-wide text-ink-text" style="font-size:2rem;line-height:1.1;">
+            EMOTIONAL MANGA VOICE READER
+          </h1>
+          <p class="font-body text-xs text-ink-muted leading-relaxed">
+            Open any <strong class="text-ink-text">.CBZ, .PDF, or image</strong>, organize series into <strong class="text-ink-text">Collections</strong>, or open the built-in <strong class="text-manga-teal">Manga Web Browser</strong> to listen live without downloading.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 w-full">
+            <button type="button" onclick="document.getElementById('fileInput').click()" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-manga-crimson text-ink-text border-2 border-paper-cream rounded-xl font-body text-xs font-bold comic-shadow-gold">
+              <span class="material-symbols-outlined text-base">folder_open</span>
+              <span>Open CBZ / PDF / Image</span>
+            </button>
+            <button type="button" onclick="openNativeWebBrowser('https://mangadex.org/')" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-manga-teal text-paper-ink border-2 border-ink-void rounded-xl font-body text-xs font-bold">
+              <span class="material-symbols-outlined text-base">language</span>
+              <span>Manga Web Browser</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button type="button" onclick="loadSample('single')" class="inline-flex items-center gap-1 px-3 py-1.5 bg-ink-elevated text-ink-text border border-ink-border rounded-lg font-body text-xs font-semibold">
+              <span class="material-symbols-outlined text-sm text-manga-rose">auto_awesome</span>
+              <span>Try Sample Page</span>
+            </button>
+            <button type="button" onclick="openMobileSection('studio','models')" class="inline-flex items-center gap-1 px-3 py-1.5 bg-ink-elevated text-ink-text border border-ink-border rounded-lg font-body text-xs font-semibold">
+              <span class="material-symbols-outlined text-sm text-manga-gold">download</span>
+              <span>Anime Voices (Kokoro)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Manga Page Camera Layer -->
+        <div id="cameraLayer" class="camera-layer" style="display:none;">
+          <img id="pageImg" alt="Manga page" onload="onImageReady()" />
+          <svg class="overlay-svg" id="overlaySvg"></svg>
+        </div>
+
+        <!-- Floating Comic Subtitle Bar -->
+        <div id="subtitleBar" hidden class="absolute left-3 right-3 bottom-3 flex justify-center pointer-events-none z-20">
+          <div class="max-w-xl w-full bg-ink-panel/95 backdrop-blur-md border-2 border-paper-cream rounded-xl px-4 py-2.5 comic-shadow-ink text-center">
+            <div class="flex items-center justify-center gap-2 mb-1">
+              <span id="subSpeaker" class="font-display text-base tracking-wide text-manga-gold"></span>
+              <span id="subEmotion" class="px-2 py-0.5 rounded-sm bg-manga-crimson text-ink-text font-mono text-[10px] font-bold uppercase"></span>
+            </div>
+            <div id="subText" class="font-body text-xs md:text-base font-semibold text-ink-text leading-snug"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSPECTOR / STUDIO PANE (Script, Library, Web, Studio[Cast/Models/Settings]) -->
+    <aside class="inspector-pane">
+      <!-- Tablet/Desktop Top Tabs -->
+      <div class="desktop-inspector-tabs shrink-0 border-b-2 border-ink-border bg-ink-void">
+        <button id="dTabScript" type="button" onclick="openMobileSection('script')" class="py-2.5 font-mono text-[11px] font-bold text-manga-gold border-b-2 border-manga-gold">Script</button>
+        <button id="dTabLibrary" type="button" onclick="openMobileSection('library')" class="py-2.5 font-mono text-[11px] text-ink-muted border-b-2 border-transparent">Library</button>
+        <button id="dTabWeb" type="button" onclick="openMobileSection('web')" class="py-2.5 font-mono text-[11px] text-ink-muted border-b-2 border-transparent">Web</button>
+        <button id="dTabStudio" type="button" onclick="openMobileSection('studio')" class="py-2.5 font-mono text-[11px] text-ink-muted border-b-2 border-transparent">Studio</button>
+      </div>
+
+      <!-- SECTION 1: SCRIPT -->
+      <div id="secScript" class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btnTranscribe" type="button" onclick="transcribePage()" disabled class="inline-flex items-center gap-1 px-3 py-1.5 bg-manga-crimson text-ink-text border-2 border-paper-cream rounded-lg font-mono text-xs font-bold disabled:opacity-40">
+            <span class="material-symbols-outlined text-sm">auto_awesome</span>
+            <span>Transcribe</span>
+          </button>
+          <button id="btnExport" type="button" onclick="exportJson()" disabled class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-ink-void text-ink-text border border-ink-border rounded-lg font-mono text-xs font-bold disabled:opacity-40">
+            <span>JSON</span>
+          </button>
+          <span id="scriptStatus" class="ml-auto font-mono text-[11px] text-manga-teal"></span>
+        </div>
+        <div id="progressWrap" hidden class="progress-bar-track">
+          <div id="progressFill" class="progress-bar-fill" style="width:0%"></div>
+        </div>
+        <div id="scriptList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- SECTION 2: LIBRARY (COLLECTIONS & PROGRESS) -->
+      <div id="secLibrary" hidden class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+        <div class="flex items-center gap-2">
+          <input id="newColName" type="text" placeholder="New series collection (e.g. Black Clover)" onkeydown="if(event.key==='Enter')createCollection()" class="field-input flex-1" />
+          <button type="button" onclick="createCollection()" class="shrink-0 px-3 py-2 bg-manga-crimson text-ink-text border-2 border-paper-cream rounded-lg font-mono text-xs font-bold">+ Create</button>
+        </div>
+        <p class="font-body text-xs text-ink-muted leading-relaxed">
+          Save exact page, panel &amp; line progress across chapters, pre-parse pages ahead, and automatically free parsed cache when a chapter finishes.
+        </p>
+        <div id="collectionsList" class="space-y-3"></div>
+      </div>
+
+      <!-- SECTION 3: BUILT-IN WEB BROWSER & URL STREAM -->
+      <div id="secWeb" hidden class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
+        <div class="bg-ink-void border-2 border-manga-teal/40 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-display text-lg tracking-wide text-manga-teal">MANGA WEB BROWSER</span>
+            <span class="px-2 py-0.5 rounded-sm bg-manga-teal text-paper-ink font-mono text-[10px] font-bold">ZERO DOWNLOAD</span>
+          </div>
+          <p class="font-body text-xs text-ink-muted leading-relaxed">
+            Browse any manga website inside MangaLore (logins &amp; cookies supported) and tap <strong class="text-ink-text">Capture &amp; Voice</strong> on any page to turn it into an audio drama instantly.
+          </p>
+          <button type="button" onclick="openNativeWebBrowser('https://mangadex.org/')" class="w-full py-2.5 px-4 bg-manga-teal text-paper-ink rounded-xl font-body text-xs font-bold flex items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-base">language</span>
+            <span>Launch Built-in Manga Browser</span>
+          </button>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" onclick="openNativeWebBrowser('https://mangadex.org/')" class="px-2.5 py-1 rounded-lg bg-ink-panel border border-ink-border font-mono text-[11px] text-manga-gold">MangaDex</button>
+            <button type="button" onclick="openNativeWebBrowser('https://mangaplus.shueisha.co.jp/updates')" class="px-2.5 py-1 rounded-lg bg-ink-panel border border-ink-border font-mono text-[11px] text-manga-gold">MANGA Plus</button>
+            <button type="button" onclick="openNativeWebBrowser('https://www.webtoons.com/en/')" class="px-2.5 py-1 rounded-lg bg-ink-panel border border-ink-border font-mono text-[11px] text-manga-gold">WEBTOON</button>
+            <button type="button" onclick="openNativeWebBrowser('https://www.viz.com/shonenjump')" class="px-2.5 py-1 rounded-lg bg-ink-panel border border-ink-border font-mono text-[11px] text-manga-gold">VIZ</button>
+          </div>
+        </div>
+
+        <div class="bg-ink-void border-2 border-ink-border rounded-xl p-3.5 space-y-2.5">
+          <span class="font-display text-lg tracking-wide text-manga-gold block">STREAM BY URL</span>
+          <p class="font-body text-xs text-ink-muted leading-relaxed">
+            Paste a MangaDex chapter link (<code class="font-mono text-manga-teal">mangadex.org/chapter/...</code>) or direct manga image/page URL to stream directly in memory.
+          </p>
+          <input id="webUrlInput" type="url" placeholder="https://mangadex.org/chapter/..." class="field-input font-mono text-xs" />
+          <div class="flex items-center gap-2">
+            <select id="webColSelect" class="field-input flex-1 text-xs">
+              <option value="">Stream standalone</option>
+            </select>
+            <button id="btnStreamUrl" type="button" onclick="openWebChapter()" class="shrink-0 px-4 py-2 bg-manga-crimson text-ink-text border-2 border-paper-cream rounded-lg font-mono text-xs font-bold">Stream</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4: STUDIO (CAST + AI MODELS + SETTINGS) -->
+      <div id="secStudio" hidden class="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div class="subtab-bar">
+          <button id="subBtnCast" type="button" onclick="switchStudioSub('cast')" class="subtab-btn active">Cast (<span id="cntCast">0</span>)</button>
+          <button id="subBtnModels" type="button" onclick="switchStudioSub('models')" class="subtab-btn">AI Models</button>
+          <button id="subBtnSettings" type="button" onclick="switchStudioSub('settings')" class="subtab-btn">Settings</button>
+        </div>
+
+        <!-- SUB 4A: CAST -->
+        <div id="subCast" class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <select id="seriesInput" onchange="fetchCast(this.value)" class="field-input flex-1 font-mono text-xs">
+              <option value="default" selected>default</option>
+              <option value="shonen-action">shonen-action</option>
+              <option value="seinen-noir">seinen-noir</option>
+              <option value="shojo-drama">shojo-drama</option>
+            </select>
+            <button type="button" onclick="resetCast()" class="px-2.5 py-2 bg-ink-void border border-ink-border rounded-lg font-mono text-[11px] text-ink-muted">Reset</button>
+          </div>
+          <div id="castList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- SUB 4B: IN-APP AI MODEL MANAGER -->
+        <div id="subModels" hidden class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+          <div class="bg-ink-void border border-manga-teal/40 rounded-xl p-3 space-y-1">
+            <div class="font-mono text-[11px] font-bold text-manga-teal">ON-DEVICE AI ENGINE STATUS</div>
+            <div id="engineDetailText" class="font-mono text-[11px] text-ink-muted">Checking local engine…</div>
+          </div>
+          <p class="font-body text-xs text-ink-muted leading-relaxed">
+            PP-OCRv5 Mobile &amp; Android Offline TTS work immediately. Download optional packs below (or import files copied from your PC) for neural anime voices, visual gender matching &amp; Japanese SFX!
+          </p>
+          <div id="modelsList" class="space-y-3"></div>
+        </div>
+
+        <!-- SUB 4C: SETTINGS & AUDIO CONTROLS -->
+        <div id="subSettings" hidden class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
+          <!-- Audio Mix -->
+          <div class="bg-ink-void border-2 border-ink-border rounded-xl p-3.5 space-y-3">
+            <span class="font-display text-lg tracking-wide text-manga-gold block">AUDIO DRAMA MIX</span>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-body text-xs text-ink-text font-semibold">Playback Speed</span>
+              <select id="rateSel" onchange="state.rate=parseFloat(this.value)" class="field-input font-mono text-xs" style="width:110px">
+                <option value="0.85">0.85x</option>
+                <option value="1.0" selected>1.0x</option>
+                <option value="1.15">1.15x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnSfx" type="button" onclick="toggleSfx()" class="flex-1 py-2 rounded-lg bg-manga-crimson text-ink-text border border-paper-cream font-mono text-xs font-bold">SFX: ON</button>
+              <button id="btnBg" type="button" onclick="toggleBg()" class="flex-1 py-2 rounded-lg bg-ink-elevated text-manga-rose border border-manga-rose font-mono text-xs font-bold">Ambience: ON</button>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between font-mono text-[11px] text-ink-muted">
+                <span>OST Ambience Volume</span>
+                <span id="bgVolLabel">22%</span>
+              </div>
+              <input id="bgVol" type="range" min="0" max="0.6" step="0.02" value="0.22" oninput="onBgVol(this.value)" class="w-full accent-manga-teal" />
+            </div>
+          </div>
+
+          <!-- Engine & Optional Gemini Cloud -->
+          <div class="bg-ink-void border-2 border-ink-border rounded-xl p-3.5 space-y-3">
+            <span class="font-display text-lg tracking-wide text-manga-teal block">VOICE &amp; VISION ENGINE</span>
+            <div class="space-y-1">
+              <label class="font-mono text-[11px] text-ink-muted block">Voice Engine (TTS)</label>
+              <select id="setTtsMode" class="field-input font-mono text-xs">
+                <option value="auto">Auto (Gemini → Kokoro → Android TTS)</option>
+                <option value="kokoro">Kokoro-82M Neural Offline (fallback Android TTS)</option>
+                <option value="android">Android Built-in Offline TTS</option>
+                <option value="gemini">Gemini Cloud Expressive TTS</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="font-mono text-[11px] text-ink-muted block">Vision / Transcription (VLM)</label>
+              <select id="setVlmMode" class="field-input font-mono text-xs">
+                <option value="auto">Auto (Gemini if key set, else Local PP-OCRv5)</option>
+                <option value="ocr">100% Local Offline (PP-OCRv5 + WD-ViT)</option>
+                <option value="gemini">Gemini 2.5 Flash Cloud VLM</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="font-mono text-[11px] text-ink-muted block">Optional Gemini API Key</label>
+              <input id="setGeminiKey" type="password" placeholder="Paste Google AI Studio key (optional)" class="field-input font-mono text-xs" />
+              <div id="geminiKeyHint" class="font-mono text-[10px] text-ink-muted">Leave blank for 100% offline mode.</div>
+            </div>
+            <div class="space-y-1">
+              <label class="font-mono text-[11px] text-ink-muted block">Script Language (Gemini Mode)</label>
+              <input id="setLang" type="text" value="English" class="field-input text-xs" />
+            </div>
+            <button type="button" onclick="saveAppSettings()" class="w-full py-2.5 bg-manga-crimson text-ink-text border-2 border-paper-cream rounded-xl font-mono text-xs font-bold">
+              Save Engine Settings
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Compact Persistent Audio-Drama Playback Bar -->
+  <div class="shrink-0 border-t-2 border-ink-border bg-ink-elevated px-3 py-2 flex items-center gap-2 z-20">
+    <button type="button" onclick="jumpPanel(-1)" aria-label="Previous panel" class="w-8 h-8 shrink-0 rounded-lg bg-ink-void border border-ink-border text-ink-muted flex items-center justify-center">
+      <span class="material-symbols-outlined text-base">skip_previous</span>
+    </button>
+    <button type="button" onclick="stepLine(-1)" aria-label="Previous line" class="w-8 h-8 shrink-0 rounded-lg bg-ink-void border border-ink-border text-ink-muted flex items-center justify-center">
+      <span class="material-symbols-outlined text-base">chevron_left</span>
+    </button>
+    <button id="btnPlay" type="button" onclick="togglePlay()" disabled aria-label="Play or pause" class="w-10 h-10 shrink-0 rounded-full bg-manga-crimson border-2 border-paper-cream text-ink-text flex items-center justify-center comic-shadow-ink disabled:opacity-40">
+      <span id="btnPlayIcon" class="material-symbols-outlined text-xl">play_arrow</span>
+    </button>
+    <button type="button" onclick="stepLine(1)" aria-label="Next line" class="w-8 h-8 shrink-0 rounded-lg bg-ink-void border border-ink-border text-ink-muted flex items-center justify-center">
+      <span class="material-symbols-outlined text-base">skip_next</span>
+    </button>
+    <div class="min-w-0 flex-1 pl-1">
+      <div id="nowPlaying" class="font-body text-xs font-semibold text-ink-text truncate">Open a CBZ/PDF, Sample, or Web Manga</div>
+      <div id="nowSub" class="font-mono text-[10px] text-ink-muted truncate">100% local C++20 engine ready</div>
+    </div>
+    <button type="button" onclick="stopPlayback()" aria-label="Stop" class="w-8 h-8 shrink-0 rounded-lg bg-ink-void border border-ink-border text-ink-muted flex items-center justify-center">
+      <span class="material-symbols-outlined text-base">stop</span>
+    </button>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav" aria-label="Main navigation">
+    <button id="navReader" type="button" onclick="openMobileSection('reader')" class="nav-btn active">
+      <span class="material-symbols-outlined">menu_book</span>
+      <span>Reader</span>
+    </button>
+    <button id="navScript" type="button" onclick="openMobileSection('script')" class="nav-btn">
+      <span class="material-symbols-outlined">auto_awesome</span>
+      <span>Script(<span id="cntLines">0</span>)</span>
+    </button>
+    <button id="navLibrary" type="button" onclick="openMobileSection('library')" class="nav-btn">
+      <span class="material-symbols-outlined">collections_bookmark</span>
+      <span>Library(<span id="cntCols">0</span>)</span>
+    </button>
+    <button id="navWeb" type="button" onclick="openMobileSection('web')" class="nav-btn">
+      <span class="material-symbols-outlined">language</span>
+      <span>Web</span>
+    </button>
+    <button id="navStudio" type="button" onclick="openMobileSection('studio')" class="nav-btn">
+      <span class="material-symbols-outlined">volume_up</span>
+      <span>Studio</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Toast Banner -->
+<div id="toast" hidden class="fixed top-16 left-3 right-3 z-50 mx-auto max-w-sm px-4 py-2.5 rounded-xl bg-ink-elevated border-2 border-manga-gold text-ink-text font-body text-xs font-semibold comic-shadow-ink text-center"></div>
+
+<script>
+/* ============================================================================
+ * 1. Studio Web Audio SFX (14 cues + Stereo Hall Reverb + Soft Limiter)
+ * ==========================================================================*/
+let sharedCtx = null, sharedReverb = null, sharedLimiter = null;
+function getAudioCtx() {
+  if (!sharedCtx) sharedCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (sharedCtx.state === "suspended") sharedCtx.resume().catch(() => {});
+  return sharedCtx;
+}
+function getReverbBus(c) {
+  if (!sharedLimiter) {
+    sharedLimiter = c.createWaveShaper();
+    const curve = new Float32Array(2048);
+    for (let i = 0; i < 2048; i++) curve[i] = Math.tanh(((i * 2) / 2048 - 1) * 1.45);
+    sharedLimiter.curve = curve; sharedLimiter.oversample = "2x";
+    sharedLimiter.connect(c.destination);
+  }
+  if (!sharedReverb) {
+    const len = Math.floor(c.sampleRate * 1.0);
+    const ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const n = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+        d[i] = i > 0 ? d[i - 1] * 0.55 + n * 0.45 : n;
+      }
+    }
+    sharedReverb = c.createConvolver(); sharedReverb.buffer = ir;
+    const wetGain = c.createGain(); wetGain.gain.value = 0.32;
+    sharedReverb.connect(wetGain).connect(sharedLimiter);
+  }
+  return { dry: sharedLimiter, wet: sharedReverb };
+}
+function noiseBuffer(c, seconds, pink = false) {
+  const len = Math.max(1, Math.ceil(c.sampleRate * seconds));
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  if (!pink) { for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; return buf; }
+  let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759; b2=0.969*b2+w*0.153852;
+    b3=0.8665*b3+w*0.3104856; b4=0.55*b4+w*0.5329522; b5=-0.7616*b5-w*0.016898;
+    d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.11; b6=w*0.115926;
+  }
+  return buf;
+}
+function fNoise(c, o, t, dur, freq, type, gain, q = 1, pink = true, atk = 0.006) {
+  const src = c.createBufferSource(); src.buffer = noiseBuffer(c, dur, pink);
+  const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t + atk);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  src.connect(f).connect(g).connect(o); src.start(t); src.stop(t + dur + 0.02);
+}
+function eTone(c, o, t, dur, f0, f1, type, gain, atk = 0.005) {
+  const osc = c.createOscillator(); osc.type = type;
+  osc.frequency.setValueAtTime(f0, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t + atk);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  osc.connect(g).connect(o); osc.start(t); osc.stop(t + dur + 0.02);
+}
+const SFX_BANK = [
+  [/sword|blade|slash|kree|kiin|shakin|zuba|clash|clang/, (c,o,t) => {
+    [[2780,2720,.22,.48],[4190,4110,.16,.42],[6240,5980,.11,.34],[1120,980,.18,.24]].forEach(([a,b,g,d])=>eTone(c,o,t,d,a,b,"sine",g,.002));
+    fNoise(c,o,t,.09,5400,"highpass",.38,1.8,false,.002); fNoise(c,o,t,.2,2400,"bandpass",.32,2.4,true,.01);
+    eTone(c,o,t,.12,260,88,"sine",.35,.003); return .45;
+  }],
+  [/explo|kaboom|boom|blam|dogoon|dozuun/, (c,o,t) => {
+    eTone(c,o,t,.72,96,24,"sine",.95,.004); eTone(c,o,t,.32,160,44,"triangle",.42,.003);
+    fNoise(c,o,t,.78,320,"lowpass",.85,.9,true,.012); return .76;
+  }],
+  [/heavy_impact|impact|punch|hit|crash|slam|thud|whud|bang|smash|dak|clonk|grunch|baki|doka/, (c,o,t) => {
+    eTone(c,o,t,.26,155,38,"sine",.9,.003); eTone(c,o,t,.12,290,95,"triangle",.35,.002);
+    fNoise(c,o,t,.16,750,"lowpass",.62,1.1,true,.003); return .32;
+  }],
+  [/magic|energy|lightning|spark|zap|zzt|krak|vwoom|biribiri|bachi/, (c,o,t) => {
+    eTone(c,o,t,.58,587.3,622.2,"sine",.18,.04); eTone(c,o,t+.03,.55,880,932.3,"sine",.14,.04);
+    eTone(c,o,t,.46,146.8,164.8,"sine",.25,.03); fNoise(c,o,t+.02,.35,4200,"bandpass",.18,3.0,true,.04); return .55;
+  }],
+  [/wind|whoosh|swoosh|rustle|swish|zoom|dash|hyu|hwoo|shree|zwah|fire/, (c,o,t) => {
+    const src=c.createBufferSource(); src.buffer=noiseBuffer(c,.38,true);
+    const f=c.createBiquadFilter(); f.type="bandpass"; f.Q.value=1.6;
+    f.frequency.setValueAtTime(240,t); f.frequency.exponentialRampToValueAtTime(1650,t+.13); f.frequency.exponentialRampToValueAtTime(280,t+.36);
+    const g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(.75,t+.08); g.gain.exponentialRampToValueAtTime(.0008,t+.37);
+    src.connect(f).connect(g).connect(o); src.start(t); src.stop(t+.39); return .38;
+  }],
+  [/menacing|rumble|gogogo|zun|dodo/, (c,o,t) => {
+    eTone(c,o,t,.75,86,36,"sine",.85,.005); fNoise(c,o,t,.22,260,"lowpass",.45,1.0,true,.005); return .62;
+  }],
+  [/crowd|cheer|roar|yaaa|waaa/, (c,o,t) => {
+    fNoise(c,o,t,.82,620,"bandpass",.36,1.8,true,.18); return .72;
+  }],
+  [/shatter|glass|krikk|crack|snap/, (c,o,t) => {
+    for(let i=0;i<4;i++){ const off=i*.04; eTone(c,o,t+off,.14,2400+((i*811)%2400),1700,"sine",.16,.002); fNoise(c,o,t+off,.05,5000,"highpass",.22,1.8,false,.002); }
+    return .36;
+  }],
+  [/foot|step|walk|run/, (c,o,t) => { for(let i=0;i<3;i++) fNoise(c,o,t+i*.16,.08,220,"lowpass",.65,1,true,.003); return .52; }],
+  [/heart|pulse|thump|ba-?dump|doki/, (c,o,t) => { eTone(c,o,t,.14,68,38,"sine",.82,.008); eTone(c,o,t+.17,.14,58,34,"sine",.62,.008); return .42; }],
+  [/door|creak|gii|hinge/, (c,o,t) => {
+    const osc=c.createOscillator(); osc.type="triangle"; osc.frequency.setValueAtTime(165,t); osc.frequency.linearRampToValueAtTime(245,t+.32); osc.frequency.linearRampToValueAtTime(185,t+.58);
+    const bp=c.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=820; bp.Q.value=6;
+    const g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(.32,t+.07); g.gain.exponentialRampToValueAtTime(.0008,t+.6);
+    osc.connect(bp).connect(g).connect(o); osc.start(t); osc.stop(t+.62); return .58;
+  }],
+  [/rain|drizzle|storm/, (c,o,t) => { fNoise(c,o,t,.75,2200,"bandpass",.22,.8,true,.05); return .72; }],
+  [/bell|ding|chime|phone|ring/, (c,o,t) => { eTone(c,o,t,.85,880,876,"sine",.32,.004); return .62; }],
+  [/gasp|breath|sigh/, (c,o,t) => { fNoise(c,o,t,.24,1350,"bandpass",.28,1.5,true,.02); return .26; }],
+];
+function playSfx(cue, volume = 0.24) {
+  if (!cue) return Promise.resolve();
+  const hit = SFX_BANK.find(([re]) => re.test(cue.toLowerCase()));
+  if (!hit) return Promise.resolve();
+  try {
+    const c = getAudioCtx(); const { dry, wet } = getReverbBus(c);
+    const bus = c.createGain(); bus.gain.value = volume; bus.connect(dry); bus.connect(wet);
+    const dur = hit[1](c, bus, c.currentTime + 0.008);
+    return new Promise((r) => setTimeout(r, dur * 1000));
+  } catch { return Promise.resolve(); }
+}
+
+/* ============================================================================
+ * 2. Auto-Ducking OST Ambience Engine (7 scenes)
+ * ==========================================================================*/
+const AMBIENCE_LABELS = {
+  battle_tension: "⚔ Battle", crowd_arena: "🏟 Arena", wind_outdoor: "🌬 Wind",
+  rain_night: "🌧 Rain", ominous_dark: "🌙 Suspense", emotional_calm: "✨ Calm", quiet_indoor: "🏠 Room"
+};
+const ambience = {
+  master: null, duck: null, current: null, pink: null, enabled: true, volume: 0.22, active: false,
+  ensure() {
+    const c = getAudioCtx();
+    if (!this.master) {
+      this.duck = c.createGain(); this.duck.gain.value = 1;
+      this.master = c.createGain(); this.master.gain.value = 0;
+      this.duck.connect(this.master).connect(c.destination);
+    }
+    if (!this.pink) {
+      const buf = noiseBuffer(c, 6, true); const d = buf.getChannelData(0);
+      const fade = Math.min(4096, d.length >> 3);
+      for (let i = 0; i < fade; i++) { const t = i / fade; d[i] = d[i]*t + d[d.length-fade+i]*(1-t); }
+      this.pink = buf;
+    }
+    return c;
+  },
+  build(c, scene) {
+    const gain = c.createGain(); gain.gain.value = 0.0001; gain.connect(this.duck);
+    const stops = [];
+    const addN = (type, freq, q, lvl, lr=0, ld=0) => {
+      const s = c.createBufferSource(); s.buffer = this.pink; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const g = c.createGain(); g.gain.value = lvl; s.connect(f).connect(g).connect(gain); s.start();
+      stops.push(()=>{ try{s.stop();}catch{} });
+      if (lr > 0 && ld > 0) {
+        const lfo = c.createOscillator(), lg = c.createGain();
+        lfo.frequency.value = lr; lg.gain.value = ld; lfo.connect(lg).connect(f.frequency); lfo.start();
+        stops.push(()=>{ try{lfo.stop();}catch{} });
+      }
+    };
+    const addP = (freq, type, lvl, lpFreq=500) => {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = freq;
+      const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = lpFreq;
+      const g = c.createGain(); g.gain.value = lvl; o.connect(lp).connect(g).connect(gain); o.start();
+      stops.push(()=>{ try{o.stop();}catch{} });
+    };
+    if (scene === "battle_tension") { addP(73.42,"sine",.2,190); addP(110,"triangle",.055,240); addN("bandpass",310,1,.16,.16,95); }
+    else if (scene === "crowd_arena") { addN("bandpass",440,1.2,.22,.2,75); addP(146.83,"sine",.06,260); }
+    else if (scene === "wind_outdoor") { addN("bandpass",360,1.3,.22,.12,120); addP(146.83,"sine",.05,260); }
+    else if (scene === "rain_night") { addN("bandpass",1050,.6,.15,.1,140); addP(146.83,"sine",.07,260); }
+    else if (scene === "ominous_dark") { addP(55,"sine",.22,150); addP(58.27,"sine",.06,160); addN("lowpass",180,1,.16,.08,40); }
+    else if (scene === "emotional_calm") { addP(146.83,"sine",.11,300); addP(220,"sine",.075,340); addP(293.66,"sine",.045,380); }
+    else { addN("lowpass",220,.7,.1); addP(146.83,"sine",.04,220); }
+    return { scene, gain, stop: () => { stops.forEach(fn=>fn()); gain.disconnect(); } };
+  },
+  applyMaster(ramp = 0.4) {
+    if (!this.master) return;
+    const c = getAudioCtx(), now = c.currentTime;
+    const target = (this.active && this.enabled) ? this.volume * 0.45 : 0;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setValueAtTime(this.master.gain.value, now);
+    this.master.gain.linearRampToValueAtTime(target, now + ramp);
+  },
+  setSpeaking(spk) {
+    if (!this.duck) return;
+    const c = getAudioCtx(), now = c.currentTime;
+    this.duck.gain.cancelScheduledValues(now);
+    this.duck.gain.setValueAtTime(this.duck.gain.value, now);
+    this.duck.gain.linearRampToValueAtTime(spk ? 0.42 : 1.0, now + (spk ? 0.1 : 0.3));
+  },
+  setScene(raw) {
+    const scene = AMBIENCE_LABELS[raw] ? raw : "quiet_indoor";
+    this.active = true;
+    const c = this.ensure();
+    this.applyMaster(0.5);
+    if (this.current && this.current.scene === scene) return;
+    const now = c.currentTime, prev = this.current;
+    if (prev) {
+      prev.gain.gain.cancelScheduledValues(now);
+      prev.gain.gain.setValueAtTime(prev.gain.gain.value, now);
+      prev.gain.gain.linearRampToValueAtTime(0.0001, now + 1.0);
+      setTimeout(() => prev.stop(), 1100);
+    }
+    const next = this.build(c, scene);
+    next.gain.gain.setValueAtTime(0.0001, now);
+    next.gain.gain.linearRampToValueAtTime(1.0, now + 1.0);
+    this.current = next;
+  },
+  stop() { this.active = false; this.applyMaster(0.35); }
+};
+
+/* ============================================================================
+ * 3. State, Navigation & Android Native Bridge Helpers
+ * ==========================================================================*/
+const state = {
+  mobileSection: "reader",
+  studioSub: "cast",
+  page: null, book: null, bookPageIndex: 0,
+  collections: [], activeCollectionId: null, activeChapterId: null, uploadTargetCollectionId: null,
+  cast: { series_id: "default", members: {} }, voices: [], health: null,
+  direction: "rtl",
+  viewMode: localStorage.getItem("koma_view_mode") || "full",
+  peekZoom: false,
+  opts: { spotlight: true, debugNums: false, showPath: false },
+  autoNext: true, sfxOn: true, bgOn: true, bgVol: 0.22, rate: 1.0,
+  playing: false, activePanel: 0, activeLineIdx: -1,
+  flatQueue: [], queuePos: -1, playToken: 0,
+  activeSource: null, audioCache: new Map(),
+  editingKey: null,
+  preparseTimer: null, progressSaveTimer: null, modelPollTimer: null,
+};
+
+const CLS_CHIP_OFF = "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[11px] text-ink-muted";
+const CLS_CHIP_ON  = "inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-manga-crimson border border-paper-cream font-mono text-[11px] font-bold text-ink-text";
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 3400);
+}
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+function haptic() { try { window.AndroidHost?.hapticTick?.(); } catch {} }
+function updateAndroidMedia(playing, speaker = "", line = "") {
+  try {
+    const title = state.book ? state.book.title : (state.page ? state.page.filename : "MangaLore");
+    window.AndroidHost?.updateMediaState?.(!!playing, String(title), String(speaker), String(line));
+  } catch {}
+}
+function openNativeWebBrowser(url) {
+  if (window.AndroidHost?.openWebBrowser) {
+    window.AndroidHost.openWebBrowser(url || "https://mangadex.org/");
+  } else {
+    toast("Built-in browser is available inside the Android app");
+  }
+}
+
+function openMobileSection(sec, studioSub = null) {
+  state.mobileSection = sec;
+  const isReader = sec === "reader";
+  document.body.setAttribute("data-mobile-view", isReader ? "reader" : "inspector");
+
+  ["Reader","Script","Library","Web","Studio"].forEach(n => {
+    document.getElementById("nav" + n).classList.toggle("active", n.toLowerCase() === sec);
+  });
+
+  const inspectorSec = isReader ? (state._lastInspector || "script") : sec;
+  if (!isReader) state._lastInspector = sec;
+
+  ["Script","Library","Web","Studio"].forEach(n => {
+    const k = n.toLowerCase();
+    const active = k === inspectorSec;
+    document.getElementById("sec" + n).hidden = !active;
+    const db = document.getElementById("dTab" + n);
+    if (db) {
+      db.className = active
+        ? "py-2.5 font-mono text-[11px] font-bold text-manga-gold border-b-2 border-manga-gold"
+        : "py-2.5 font-mono text-[11px] text-ink-muted border-b-2 border-transparent";
+    }
+  });
+
+  if (studioSub) switchStudioSub(studioSub);
+  if (inspectorSec === "library") fetchCollections();
+  if (inspectorSec === "studio" && state.studioSub === "models") refreshModels();
+  if (inspectorSec === "studio" && state.studioSub === "settings") loadAppSettings();
+  if (isReader) setTimeout(() => applyCamera(), 30);
+}
+
+function switchStudioSub(sub) {
+  state.studioSub = sub;
+  ["cast","models","settings"].forEach(k => {
+    const cap = k[0].toUpperCase() + k.slice(1);
+    document.getElementById("subBtn" + cap).classList.toggle("active", k === sub);
+    document.getElementById("sub" + cap).hidden = k !== sub;
+  });
+  if (sub === "models") refreshModels();
+  if (sub === "settings") loadAppSettings();
+}
+
+window.onAndroidBackPress = function() {
+  if (state.peekZoom) { togglePeekZoom(); return true; }
+  if (state.mobileSection !== "reader" && window.innerWidth < 1024) {
+    openMobileSection("reader");
+    return true;
+  }
+  return false;
+};
+
+function decodeBase64Utf8(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
+window.onAndroidCapturedPage = async function(b64Json, pageTitle) {
+  try {
+    const doc = JSON.parse(decodeBase64Utf8(b64Json));
+    stopPlayback();
+    state.book = null; state.activeCollectionId = null; state.activeChapterId = null;
+    updateBookBar();
+    openMobileSection("reader");
+    toast(`Voicing captured page: ${pageTitle || "Web Manga"}…`);
+    await loadPageDoc(doc, true);
+    if (state.flatQueue.length > 0) startPlayback(0);
+  } catch (e) { toast(`Capture load error: ${e.message}`); }
+};
+
+window.onAndroidOpenedFile = async function(isBook, b64Json) {
+  try {
+    const data = JSON.parse(decodeBase64Utf8(b64Json));
+    stopPlayback();
+    openMobileSection("reader");
+    if (isBook) {
+      state.book = data.book; state.bookPageIndex = data.page_index || 0;
+      state.activeCollectionId = null; state.activeChapterId = null;
+      ensureSeriesOption(data.book.series_id);
+      updateBookBar(); startPreparsePoll();
+      await loadPageDoc(data.page, true);
+    } else {
+      state.book = null; state.activeCollectionId = null; state.activeChapterId = null;
+      updateBookBar();
+      await loadPageDoc(data, true);
+    }
+  } catch (e) { toast(`Open error: ${e.message}`); }
+};
+
+window.refreshModelsAndHealth = async function() {
+  await refreshHealth();
+  await refreshModels();
+};
+
+function ensureSeriesOption(sid) {
+  const sel = document.getElementById("seriesInput");
+  if (!sid) return;
+  if (!Array.from(sel.options).some(o => o.value === sid)) {
+    const opt = document.createElement("option");
+    opt.value = sid; opt.textContent = sid;
+    sel.appendChild(opt);
+  }
+  sel.value = sid;
+}
+function getSeriesId() { return document.getElementById("seriesInput").value || "default"; }
+
+/* ============================================================================
+ * 4. Startup, Health, Touch Gestures, Model Manager & Settings
+ * ==========================================================================*/
+async function refreshHealth() {
+  try {
+    const h = await fetch("/api/health").then(r => r.json());
+    state.health = h;
+    const ttsLabel = h.tts_mode === "kokoro" ? "Kokoro" : (h.tts_mode === "gemini" ? "Gemini" : "Android TTS");
+    document.getElementById("healthShort").textContent = ttsLabel;
+    const det = document.getElementById("engineDetailText");
+    if (det) {
+      det.textContent = `OCR: ${h.vlm_model} · Voice: ${h.tts_model} · Tier: ${h.hw_tier} (${h.hw_cores}c / ${h.hw_ram_gb} GB) · RAM: ${h.ram_mb} MB`;
+    }
+  } catch {
+    document.getElementById("healthShort").textContent = "Offline";
+  }
+}
+
+async function init() {
+  updateViewModeButtons();
+  await refreshHealth();
+  try { state.voices = await fetch("/api/voices").then(r => r.json()); } catch {}
+  await fetchCollections();
+  await loadAppSettings();
+  setupTouchGestures();
+
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    if (e.target.files && e.target.files[0]) handleFileUpload(e.target.files[0]);
+    e.target.value = "";
+  });
+  document.getElementById("colFilesInput").addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length > 0 && state.uploadTargetCollectionId) {
+      await uploadChaptersToCollection(state.uploadTargetCollectionId, files);
+    }
+  });
+  window.addEventListener("resize", () => applyCamera());
+  setTimeout(refreshHealth, 3000);
+}
+
+function setupTouchGestures() {
+  const vp = document.getElementById("viewport");
+  let sx = 0, sy = 0, st = 0;
+  vp.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  vp.addEventListener("touchend", (e) => {
+    if (!state.book || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    const dt = Date.now() - st;
+    if (dt < 500 && Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      haptic();
+      // Manga RTL: swipe right -> next page; LTR: swipe left -> next page
+      const nextDelta = (state.direction === "rtl") ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
+      goBookPage(state.bookPageIndex + nextDelta, state.playing);
+    }
+  }, { passive: true });
+}
+
+async function refreshModels() {
+  try {
+    const data = await fetch("/api/models").then(r => r.json());
+    const el = document.getElementById("modelsList");
+    const packs = data.packs || [];
+    let anyDownloading = false;
+
+    el.innerHTML = packs.map(p => {
+      const downloading = p.status === "downloading";
+      if (downloading) anyDownloading = true;
+      const badge = p.installed
+        ? `<span class="px-2 py-0.5 rounded-sm bg-manga-teal text-paper-ink font-mono text-[10px] font-bold">${p.bundled ? "BUNDLED" : "INSTALLED"}</span>`
+        : (downloading
+            ? `<span class="px-2 py-0.5 rounded-sm bg-manga-gold text-paper-ink font-mono text-[10px] font-bold">${p.progress || 0}%</span>`
+            : `<span class="px-2 py-0.5 rounded-sm bg-ink-elevated text-ink-muted font-mono text-[10px] font-bold">OPTIONAL</span>`);
+
+      const progHtml = downloading ? `
+        <div class="space-y-1">
+          <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${p.progress || 5}%"></div></div>
+          <div class="font-mono text-[10px] text-manga-gold">${escapeHtml(p.message || "Downloading…")} (${p.downloaded_mb || 0} / ${p.total_mb || "?"} MB)</div>
+        </div>` : (p.status === "error" ? `<div class="font-mono text-[10px] text-manga-rose">${escapeHtml(p.message)}</div>` : "");
+
+      let actions = "";
+      if (!p.bundled) {
+        if (downloading) {
+          actions = `<button type="button" onclick="cancelModelDownload('${p.id}')" class="px-3 py-1.5 bg-ink-elevated border border-manga-rose text-manga-rose rounded-lg font-mono text-xs font-bold">Cancel</button>`;
+        } else if (p.installed) {
+          actions = `<span class="font-mono text-[11px] text-manga-teal">${p.disk_mb || 0} MB on device</span>
+            <button type="button" onclick="deleteModelPack('${p.id}','${escapeHtml(p.name)}')" class="ml-auto px-2.5 py-1 bg-ink-panel border border-ink-border text-manga-rose rounded-lg font-mono text-[11px] font-bold">Remove</button>`;
+        } else {
+          actions = `<button type="button" onclick="startModelDownload('${p.id}')" class="px-3 py-1.5 bg-manga-crimson text-ink-text border border-paper-cream rounded-lg font-mono text-xs font-bold">⬇ Download (${escapeHtml(p.size_label)})</button>
+            <button type="button" onclick="importModelFromDevice('${p.id}')" class="px-2.5 py-1.5 bg-ink-elevated border border-ink-border text-ink-text rounded-lg font-mono text-xs font-bold">Import File</button>`;
+        }
+      } else {
+        actions = `<span class="font-mono text-[11px] text-manga-teal">Ready offline (${escapeHtml(p.size_label)})</span>`;
+      }
+
+      return `<div class="bg-ink-void border-2 ${p.installed ? "border-manga-teal/40" : "border-ink-border"} rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-body text-xs font-bold text-ink-text">${escapeHtml(p.name)}</span>
+          ${badge}
+        </div>
+        <p class="font-body text-[11px] text-ink-muted leading-relaxed">${escapeHtml(p.description || "")}</p>
+        ${progHtml}
+        <div class="flex items-center gap-2 flex-wrap pt-0.5">${actions}</div>
+      </div>`;
+    }).join("");
+
+    if (anyDownloading && !state.modelPollTimer) {
+      state.modelPollTimer = setInterval(async () => {
+        await refreshModels();
+        await refreshHealth();
+      }, 1200);
+    } else if (!anyDownloading && state.modelPollTimer) {
+      clearInterval(state.modelPollTimer);
+      state.modelPollTimer = null;
+      await refreshHealth();
+    }
+  } catch {}
+}
+
+async function startModelDownload(packId) {
+  const r = await fetch("/api/models/download", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pack_id: packId })
+  });
+  if (r.ok) { toast("Download started…"); refreshModels(); }
+  else toast("Could not start download");
+}
+async function cancelModelDownload(packId) {
+  await fetch("/api/models/cancel", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pack_id: packId })
+  });
+  refreshModels();
+}
+async function deleteModelPack(packId, name) {
+  if (!confirm(`Remove "${name}" from device storage?`)) return;
+  await fetch(`/api/models/${encodeURIComponent(packId)}`, { method: "DELETE" });
+  state.audioCache.clear();
+  toast(`Removed ${name}`);
+  await refreshModels();
+  await refreshHealth();
+}
+function importModelFromDevice(packId) {
+  if (window.AndroidHost?.importModelFile) {
+    window.AndroidHost.importModelFile(packId);
+  } else {
+    toast("File import is available inside the Android app");
+  }
+}
+
+async function loadAppSettings() {
+  try {
+    const s = await fetch("/api/settings").then(r => r.json());
+    document.getElementById("setTtsMode").value = s.tts_mode || "auto";
+    document.getElementById("setVlmMode").value = s.vlm_mode || "auto";
+    document.getElementById("setLang").value = s.script_language || "English";
+    document.getElementById("geminiKeyHint").textContent = s.gemini_api_key_set
+      ? `Saved key: ${s.gemini_api_key_masked} (enter blank + save to clear, or leave untouched)`
+      : "Leave blank for 100% offline mode.";
+  } catch {}
+}
+async function saveAppSettings() {
+  const keyVal = document.getElementById("setGeminiKey").value.trim();
+  const body = {
+    tts_mode: document.getElementById("setTtsMode").value,
+    vlm_mode: document.getElementById("setVlmMode").value,
+    script_language: document.getElementById("setLang").value.trim() || "English",
+  };
+  if (keyVal.length > 0) body.gemini_api_key = keyVal;
+  const r = await fetch("/api/settings", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  if (r.ok) {
+    document.getElementById("setGeminiKey").value = "";
+    state.audioCache.clear();
+    await loadAppSettings();
+    await refreshHealth();
+    toast("Settings saved!");
+  }
+}
+
+/* ============================================================================
+ * 5. Collections, Web Stream, Books & SSE Transcription
+ * ==========================================================================*/
+async function openWebChapter() {
+  const url = document.getElementById("webUrlInput").value.trim();
+  if (!url) return toast("Paste a MangaDex chapter or webpage URL");
+  const colId = document.getElementById("webColSelect").value;
+  const btn = document.getElementById("btnStreamUrl");
+  btn.disabled = true; btn.textContent = "Loading…";
+  try {
+    const r = await fetch("/api/web/open", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, reading_direction: state.direction, series_id: getSeriesId(), collection_id: colId })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "Could not stream URL");
+    stopPlayback();
+    state.book = data.book; state.bookPageIndex = 0;
+    state.activeCollectionId = data.book.collection_id || null;
+    state.activeChapterId = data.book.chapter_id || null;
+    ensureSeriesOption(data.book.series_id);
+    updateBookBar(); startPreparsePoll();
+    if (data.collection) await fetchCollections();
+    openMobileSection("reader");
+    await loadPageDoc(data.page, true);
+    toast(`Streaming ${data.book.title} (${data.book.page_count}p)`);
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = "Stream"; }
+}
+
+async function fetchCollections() {
+  try {
+    const r = await fetch("/api/collections");
+    if (r.ok) { state.collections = await r.json(); renderCollections(); }
+  } catch {}
+}
+async function createCollection() {
+  const inp = document.getElementById("newColName");
+  const name = inp.value.trim();
+  if (!name) return toast("Enter a series name");
+  const r = await fetch("/api/collections", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, reading_direction: state.direction })
+  });
+  const data = await r.json();
+  if (!r.ok) return toast(data.detail || "Failed");
+  inp.value = "";
+  await fetchCollections();
+  toast(`Created "${data.name}"`);
+}
+function triggerAddChapters(colId) { state.uploadTargetCollectionId = colId; document.getElementById("colFilesInput").click(); }
+async function uploadChaptersToCollection(colId, files) {
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  let added = 0;
+  for (const f of files) {
+    toast(`Adding ${f.name} (${added + 1}/${files.length})…`);
+    const fd = new FormData(); fd.append("file", f);
+    const r = await fetch(`/api/collections/${colId}/chapters`, { method: "POST", body: fd });
+    if (r.ok) added++;
+  }
+  await fetchCollections();
+  toast(`Added ${added} chapter(s)`);
+}
+async function addCurrentBookToCollection(colId) {
+  if (!state.book) return toast("Open a chapter first");
+  const r = await fetch(`/api/collections/${colId}/chapters`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ book_id: state.book.book_id })
+  });
+  const data = await r.json();
+  if (r.ok) {
+    state.activeCollectionId = colId; state.activeChapterId = data.chapter.chapter_id;
+    await fetchCollections(); toast(`Added "${state.book.title}"`);
+  }
+}
+async function deleteCollection(colId, name) {
+  if (!confirm(`Delete "${name}" and free cached pages?`)) return;
+  await fetch(`/api/collections/${colId}`, { method: "DELETE" });
+  if (state.activeCollectionId === colId) { state.activeCollectionId = null; state.activeChapterId = null; }
+  await fetchCollections();
+}
+async function removeChapter(colId, chId) {
+  const r = await fetch(`/api/collections/${colId}/chapters/${chId}`, { method: "DELETE" });
+  if (r.ok) { await fetchCollections(); toast("Chapter removed"); }
+}
+async function resumeChapter(colId, chId, autoPlay = false) {
+  stopPlayback();
+  toast("Opening chapter…");
+  const r = await fetch(`/api/collections/${colId}/chapters/${chId}/open`, { method: "POST" });
+  const data = await r.json();
+  if (!r.ok) return toast(data.detail || "Could not open chapter");
+
+  state.book = data.book; state.bookPageIndex = data.page_index;
+  state.activeCollectionId = colId; state.activeChapterId = chId;
+  ensureSeriesOption(data.book.series_id);
+  updateBookBar(); startPreparsePoll();
+  openMobileSection("reader");
+
+  const needScript = !data.page.scripts || data.page.scripts.length === 0 || data.page.script_status !== "done";
+  await loadPageDoc(data.page, needScript);
+
+  const tp = data.panel_index || 0, tl = data.line_index || 0;
+  let qIdx = state.flatQueue.findIndex(x => x.panelIndex === tp && x.lineIndex === tl);
+  if (qIdx < 0) qIdx = state.flatQueue.findIndex(x => x.panelIndex >= tp);
+  if (qIdx < 0) qIdx = 0;
+
+  state.activePanel = tp; state.activeLineIdx = tl; state.queuePos = qIdx;
+  renderAll();
+  if (autoPlay && state.flatQueue.length > 0) startPlayback(qIdx);
+}
+function scheduleProgressSave(pageIdx, panelIdx, lineIdx, status = "reading") {
+  if (!state.activeCollectionId || !state.activeChapterId) return;
+  clearTimeout(state.progressSaveTimer);
+  state.progressSaveTimer = setTimeout(() => saveProgressNow(pageIdx, panelIdx, lineIdx, status), 450);
+}
+async function saveProgressNow(pageIdx, panelIdx, lineIdx, status = "reading") {
+  if (!state.activeCollectionId || !state.activeChapterId) return;
+  try {
+    await fetch(`/api/collections/${state.activeCollectionId}/chapters/${state.activeChapterId}/progress`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page_index: Math.max(0, pageIdx), panel_index: Math.max(0, panelIdx), line_index: Math.max(0, lineIdx), status })
+    });
+  } catch {}
+}
+async function finishCurrentChapter(advanceNext = false) {
+  if (!state.book) return;
+  stopPlayback();
+  const bid = state.book.book_id, title = state.book.title;
+  const colId = state.activeCollectionId, chId = state.activeChapterId;
+  try {
+    const r = await fetch(`/api/books/${bid}/complete`, { method: "POST" });
+    const d = await r.json();
+    if (r.ok) { toast(`Finished "${title}" (${d.freed_mb} MB freed)`); await fetchCollections(); }
+  } catch {}
+  if (advanceNext && colId && chId) {
+    const col = state.collections.find(c => c.collection_id === colId);
+    const idx = col ? col.chapters.findIndex(c => c.chapter_id === chId) : -1;
+    if (idx >= 0 && idx + 1 < col.chapters.length) {
+      await resumeChapter(colId, col.chapters[idx + 1].chapter_id, true);
+    }
+  }
+}
+
+function renderCollections() {
+  document.getElementById("cntCols").textContent = state.collections.length;
+  const sel = document.getElementById("webColSelect");
+  const prevVal = sel.value;
+  sel.innerHTML = `<option value="">Stream standalone</option>` +
+    state.collections.map(c => `<option value="${c.collection_id}">${escapeHtml(c.name)}</option>`).join("");
+  if (prevVal) sel.value = prevVal;
+
+  const el = document.getElementById("collectionsList");
+  if (state.collections.length === 0) {
+    el.innerHTML = `<div class="bg-ink-void border-2 border-dashed border-ink-border rounded-xl p-5 text-center font-body text-xs text-ink-muted">No collections yet. Create a series above and add chapters!</div>`;
+    return;
+  }
+  el.innerHTML = state.collections.map(col => {
+    const doneCnt = col.chapters.filter(c => c.status === "completed").length;
+    const chHtml = col.chapters.length === 0
+      ? `<p class="font-body text-[11px] text-ink-muted">Tap <strong class="text-manga-teal">+ Add Chapters</strong> to import CBZ/PDF files.</p>`
+      : col.chapters.map(ch => {
+          const pct = ch.status === "completed" ? 100
+            : (ch.page_count > 0 ? Math.min(99, Math.round(((ch.last_page_index + (ch.status === "reading" ? 1 : 0)) / ch.page_count) * 100)) : 0);
+          const btnLabel = ch.status === "completed" ? "Re-read" : (ch.status === "reading" ? `Resume p.${ch.last_page_index + 1}` : "Start");
+          return `<div class="bg-ink-panel border ${ch.chapter_id === state.activeChapterId ? "border-manga-crimson" : "border-ink-border"} rounded-lg p-2.5 space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="font-body text-xs font-bold text-ink-text truncate flex-1">${escapeHtml(ch.title)}</span>
+              <span class="font-mono text-[10px] text-manga-gold">${ch.page_count}p · ${pct}%</span>
+            </div>
+            <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="resumeChapter('${col.collection_id}','${ch.chapter_id}',true)" class="px-2.5 py-1 bg-manga-crimson text-ink-text border border-paper-cream rounded-md font-mono text-[11px] font-bold">▶ ${btnLabel}</button>
+              <button type="button" onclick="resumeChapter('${col.collection_id}','${ch.chapter_id}',false)" class="px-2 py-1 bg-ink-void border border-ink-border rounded-md font-mono text-[11px] text-ink-muted">Open</button>
+              <button type="button" onclick="removeChapter('${col.collection_id}','${ch.chapter_id}')" class="ml-auto px-2 py-1 text-ink-muted font-mono text-xs">✕</button>
+            </div>
+          </div>`;
+        }).join("");
+    return `<div class="bg-ink-void border-2 border-ink-border rounded-xl p-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-display text-lg tracking-wide text-ink-text truncate">${escapeHtml(col.name)}</span>
+        <span class="px-2 py-0.5 rounded-sm bg-manga-gold text-paper-ink font-mono text-[10px] font-bold shrink-0">${doneCnt}/${col.chapters.length}</span>
+        <button type="button" onclick="deleteCollection('${col.collection_id}','${escapeHtml(col.name)}')" class="text-ink-muted font-mono text-xs">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="triggerAddChapters('${col.collection_id}')" class="px-2.5 py-1 bg-manga-teal text-paper-ink rounded-md font-mono text-[11px] font-bold">+ Add Chapters</button>
+        ${state.book ? `<button type="button" onclick="addCurrentBookToCollection('${col.collection_id}')" class="px-2.5 py-1 bg-ink-elevated border border-ink-border rounded-md font-mono text-[11px] text-ink-text">+ Add Current</button>` : ""}
+      </div>
+      <div class="space-y-2">${chHtml}</div>
+    </div>`;
+  }).join("");
+}
+
+function startPreparsePoll() {
+  if (state.preparseTimer) clearInterval(state.preparseTimer);
+  const poll = async () => {
+    if (!state.book) { clearInterval(state.preparseTimer); return; }
+    try {
+      const r = await fetch(`/api/books/${state.book.book_id}/preparse-status`);
+      if (!r.ok) return;
+      const st = await r.json();
+      const pill = document.getElementById("preparsePill");
+      if (st.complete) {
+        pill.textContent = `⚡ ${st.total_pages}/${st.total_pages}`;
+        clearInterval(state.preparseTimer); state.preparseTimer = null;
+      } else {
+        pill.textContent = `⚡ ${st.parsed_pages}/${st.total_pages}`;
+      }
+    } catch {}
+  };
+  poll();
+  state.preparseTimer = setInterval(poll, 2500);
+}
+
+async function handleFileUpload(file) {
+  stopPlayback();
+  const ext = file.name.toLowerCase().split(".").pop();
+  const fd = new FormData();
+  fd.append("file", file); fd.append("reading_direction", state.direction); fd.append("series_id", getSeriesId());
+  toast(`Opening ${file.name}…`);
+  openMobileSection("reader");
+  try {
+    if (ext === "cbz" || ext === "pdf") {
+      const r = await fetch("/api/books", { method: "POST", body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || "Book open failed");
+      state.book = data.book; state.bookPageIndex = data.page_index;
+      state.activeCollectionId = null; state.activeChapterId = null;
+      ensureSeriesOption(data.book.series_id);
+      updateBookBar(); startPreparsePoll();
+      await loadPageDoc(data.page, true);
+    } else {
+      state.book = null; state.activeCollectionId = null; state.activeChapterId = null;
+      updateBookBar();
+      const r = await fetch("/api/pages", { method: "POST", body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || "Page open failed");
+      await loadPageDoc(data, true);
+    }
+  } catch (e) { toast(`Error: ${e.message}`); }
+}
+
+async function loadSample(kind) {
+  stopPlayback(); state.book = null; state.activeCollectionId = null; state.activeChapterId = null;
+  updateBookBar(); openMobileSection("reader");
+  const fd = new FormData();
+  fd.append("kind", kind); fd.append("reading_direction", state.direction); fd.append("series_id", getSeriesId());
+  try {
+    const r = await fetch("/api/pages/sample", { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "Sample failed");
+    await loadPageDoc(data, true);
+  } catch (e) { toast(`Error: ${e.message}`); }
+}
+
+async function goBookPage(idx, autoPlayAfter = false) {
+  if (!state.book || idx < 0 || idx >= state.book.page_count) return;
+  stopPlayback();
+  state.bookPageIndex = idx; updateBookBar();
+  saveProgressNow(idx, 0, 0, "reading");
+  const fd = new FormData(); fd.append("reading_direction", state.direction);
+  try {
+    const r = await fetch(`/api/books/${state.book.book_id}/pages/${idx}`, { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "Page failed");
+    state.book = data.book;
+    startPreparsePoll();
+    const parsed = data.page.script_status === "done" && data.page.scripts && data.page.scripts.length > 0;
+    await loadPageDoc(data.page, !parsed);
+    if (parsed) { document.getElementById("scriptStatus").textContent = "Instant ⚡"; prefetchLines(0, 4); }
+    if (autoPlayAfter && state.flatQueue.length > 0) startPlayback(0);
+  } catch (e) { toast(`Error: ${e.message}`); }
+}
+
+function updateBookBar() {
+  const bar = document.getElementById("bookBar");
+  if (!state.book) {
+    bar.hidden = true;
+    if (state.preparseTimer) { clearInterval(state.preparseTimer); state.preparseTimer = null; }
+    return;
+  }
+  bar.hidden = false;
+  document.getElementById("bookTitle").textContent = state.book.title;
+  document.getElementById("pageNumLabel").textContent = state.bookPageIndex + 1;
+  document.getElementById("bookTotal").textContent = state.book.page_count;
+  document.getElementById("btnPrevPage").disabled = state.bookPageIndex <= 0;
+  document.getElementById("btnNextPage").disabled = state.bookPageIndex >= state.book.page_count - 1;
+}
+
+function toggleAutoNext() {
+  state.autoNext = !state.autoNext;
+  const b = document.getElementById("btnAutoNext");
+  b.textContent = state.autoNext ? "Auto-Next" : "Auto-Next: OFF";
+  b.className = state.autoNext
+    ? "px-2 py-1 rounded-md bg-manga-crimson border border-paper-cream font-mono text-[10px] font-bold text-ink-text"
+    : "px-2 py-1 rounded-md bg-ink-void border border-ink-border font-mono text-[10px] font-bold text-ink-muted";
+}
+
+async function setDirection(dir) {
+  if (state.direction === dir) return;
+  state.direction = dir;
+  const on = "px-2 py-1 rounded-md bg-manga-crimson text-ink-text font-mono text-[11px] font-bold";
+  const off = "px-2 py-1 rounded-md text-ink-muted font-mono text-[11px] font-bold";
+  document.getElementById("dirRtl").className = dir === "rtl" ? on : off;
+  document.getElementById("dirLtr").className = dir === "ltr" ? on : off;
+  if (state.page) {
+    stopPlayback();
+    const fd = new FormData(); fd.append("reading_direction", dir);
+    const r = await fetch(`/api/pages/${state.page.page_id}/redetect`, { method: "POST", body: fd });
+    if (r.ok) await loadPageDoc(await r.json(), true);
+  }
+}
+
+async function loadPageDoc(doc, autoTranscribe = false) {
+  state.page = doc;
+  state.activePanel = 0; state.activeLineIdx = -1; state.queuePos = -1; state.peekZoom = false;
+  state.audioCache.clear();
+  document.getElementById("emptyState").hidden = true;
+  document.getElementById("cameraLayer").style.display = "inline-block";
+  document.getElementById("pageImg").src = doc.image_url + "?t=" + Date.now();
+  document.getElementById("btnTranscribe").disabled = false;
+  document.getElementById("stageInfo").textContent = `${doc.panels.length} panels${doc.is_spread ? " (spread)" : ""}`;
+  document.getElementById("nowPlaying").textContent = doc.filename || "Manga Page";
+  document.getElementById("nowSub").textContent = `${doc.panels.length} panels detected`;
+  await fetchCast(doc.series_id);
+  rebuildQueue(); renderAll();
+  if (autoTranscribe) await transcribePage();
+}
+
+async function fetchCast(seriesId) {
+  try {
+    const r = await fetch(`/api/series/${encodeURIComponent(seriesId)}/cast`);
+    if (r.ok) { state.cast = await r.json(); renderCast(); }
+  } catch {}
+}
+
+async function transcribePage() {
+  if (!state.page) return;
+  stopPlayback();
+  const pid = state.page.page_id;
+  const btn = document.getElementById("btnTranscribe");
+  btn.disabled = true; btn.querySelector("span:last-child").textContent = "Reading…";
+  const pw = document.getElementById("progressWrap"), pf = document.getElementById("progressFill");
+  pw.hidden = false; pf.style.width = "10%";
+  document.getElementById("scriptStatus").textContent = "Running OCR…";
+  document.getElementById("nowSub").textContent = "Transcribing panels…";
+  state.page.scripts = []; renderScript();
+
+  try {
+    const resp = await fetch(`/api/pages/${pid}/script`, { method: "POST" });
+    if (!resp.ok) throw new Error("Transcription failed");
+    const reader = resp.body.getReader(), dec = new TextDecoder();
+    let buf = "", total = Math.max(1, state.page.panels.length);
+    const t0 = performance.now();
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const frames = buf.split("\n\n"); buf = frames.pop() || "";
+      for (const frame of frames) {
+        let ev = "message", dataStr = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event:")) ev = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const payload = JSON.parse(dataStr);
+        if (ev === "start") {
+          total = Math.max(1, payload.panels || total);
+          if (payload.cast) state.cast = payload.cast;
+        } else if (ev === "panel") {
+          state.page.scripts.push(payload.script);
+          if (payload.cast) state.cast = payload.cast;
+          pf.style.width = `${Math.round((state.page.scripts.length / total) * 100)}%`;
+          document.getElementById("scriptStatus").textContent = `Panel ${state.page.scripts.length}/${total}`;
+          rebuildQueue(); renderScript(); renderCast();
+        } else if (ev === "done") {
+          state.page = payload.page;
+          const sec = ((performance.now() - t0) / 1000).toFixed(1);
+          document.getElementById("scriptStatus").textContent = payload.preparsed_hit ? "Instant ⚡" : `Done ${sec}s`;
+          document.getElementById("nowSub").textContent = `${state.flatQueue.length} cues ready · Tap ▶ to listen`;
+          rebuildQueue(); renderAll(); prefetchLines(0, 4);
+        } else if (ev === "error") { throw new Error(payload.message || "Error"); }
+      }
+    }
+  } catch (e) {
+    toast(`Script error: ${e.message}`);
+    document.getElementById("scriptStatus").textContent = "Error";
+  } finally {
+    btn.disabled = false; btn.querySelector("span:last-child").textContent = "Transcribe";
+    setTimeout(() => { pw.hidden = true; }, 450);
+  }
+}
+
+/* ============================================================================
+ * 6. Camera, SVG Overlay, Script & Cast Rendering
+ * ==========================================================================*/
+function onImageReady() { renderOverlay(); applyCamera(); }
+function setViewMode(mode) {
+  state.viewMode = mode; localStorage.setItem("koma_view_mode", mode);
+  state.peekZoom = false; updateViewModeButtons(); applyCamera();
+}
+function updateViewModeButtons() {
+  document.getElementById("modeFull").className = state.viewMode === "full" ? CLS_CHIP_ON : CLS_CHIP_OFF;
+  document.getElementById("modeZoom").className = state.viewMode === "auto-zoom" ? CLS_CHIP_ON : CLS_CHIP_OFF;
+  document.getElementById("btnPeekZoom").className = state.peekZoom ? CLS_CHIP_ON : CLS_CHIP_OFF;
+}
+function togglePeekZoom() { state.peekZoom = !state.peekZoom; updateViewModeButtons(); applyCamera(); }
+function toggleOpt(k) {
+  state.opts[k] = !state.opts[k];
+  const id = { spotlight:"btnSpotlight", debugNums:"btnDebugNums", showPath:"btnPath" }[k];
+  document.getElementById(id).className = state.opts[k] ? CLS_CHIP_ON : CLS_CHIP_OFF;
+  renderOverlay();
+}
+
+function applyCamera() {
+  const layer = document.getElementById("cameraLayer"), img = document.getElementById("pageImg"), vp = document.getElementById("viewport");
+  if (!state.page || !img.naturalWidth || vp.clientWidth <= 0) return;
+  const vw = vp.clientWidth, vh = vp.clientHeight;
+  const fitScale = Math.min((vw - 12) / img.naturalWidth, (vh - 12) / img.naturalHeight);
+  const dispW = img.naturalWidth * fitScale, dispH = img.naturalHeight * fitScale;
+  img.style.width = `${dispW}px`; img.style.height = `${dispH}px`;
+
+  const shouldZoom = (state.viewMode === "auto-zoom" && (state.playing || state.activeLineIdx >= 0)) || state.peekZoom;
+  const panel = state.page.panels[state.activePanel];
+  if (!shouldZoom || !panel) { layer.style.transform = "translate3d(0px, 0px, 0px) scale(1)"; return; }
+  const [x1, y1, x2, y2] = panel.crop_bbox && panel.crop_bbox.length === 4 ? panel.crop_bbox : panel.bbox;
+  const pw = Math.max(0.05, x2 - x1) * dispW, ph = Math.max(0.05, y2 - y1) * dispH;
+  const cx = ((x1 + x2) / 2) * dispW, cy = ((y1 + y2) / 2) * dispH;
+  const zoom = Math.min(3.4, Math.max(1.15, Math.min((vw * 0.90) / pw, (vh * 0.78) / ph)));
+  layer.style.transform = `translate3d(${(dispW / 2 - cx * zoom).toFixed(1)}px, ${(dispH / 2 - cy * zoom - 16).toFixed(1)}px, 0) scale(${zoom.toFixed(3)})`;
+}
+
+let lastPanelTap = { idx: -1, time: 0 };
+function onPanelTap(idx) {
+  const now = Date.now();
+  if (lastPanelTap.idx === idx && now - lastPanelTap.time < 320) {
+    selectPanel(idx); togglePeekZoom();
+    lastPanelTap = { idx: -1, time: 0 };
+  } else {
+    selectPanel(idx);
+    lastPanelTap = { idx, time: now };
+  }
+}
+
+function renderOverlay() {
+  const svg = document.getElementById("overlaySvg");
+  if (!state.page) { svg.innerHTML = ""; return; }
+  const W = state.page.width, H = state.page.height;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let html = "";
+  const activeP = state.page.panels[state.activePanel];
+  if (state.opts.spotlight && activeP && (state.playing || state.activeLineIdx >= 0 || state.peekZoom)) {
+    const [ax1, ay1, ax2, ay2] = activeP.bbox_px;
+    html += `<defs><mask id="spotMask"><rect x="0" y="0" width="${W}" height="${H}" fill="white"/>
+             <rect x="${ax1}" y="${ay1}" width="${ax2-ax1}" height="${ay2-ay1}" rx="6" fill="black"/></mask></defs>
+             <rect x="0" y="0" width="${W}" height="${H}" fill="rgba(9,13,22,0.62)" mask="url(#spotMask)"/>`;
+  }
+  if (state.opts.showPath && state.page.panels.length > 1) {
+    const pts = state.page.panels.map(p => `${(p.bbox_px[0]+p.bbox_px[2])/2},${(p.bbox_px[1]+p.bbox_px[3])/2}`).join(" ");
+    html += `<polyline points="${pts}" fill="none" stroke="rgba(253,224,71,0.85)" stroke-width="3" stroke-dasharray="8 6"/>`;
+  }
+  for (const p of state.page.panels) {
+    const [x1,y1,x2,y2] = p.bbox_px;
+    const isAct = p.index === state.activePanel && (state.playing || state.activeLineIdx >= 0 || state.peekZoom);
+    html += `<rect class="panel-hit ${isAct ? "active" : ""}" x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" onclick="onPanelTap(${p.index})"/>`;
+    if (state.opts.debugNums) {
+      html += `<g transform="translate(${x1+8},${y1+8})"><rect width="28" height="24" rx="4" fill="#C81038" stroke="#FFFDF7" stroke-width="1.5"/>
+               <text x="14" y="16" text-anchor="middle" fill="#FFFDF7" font-size="14" font-weight="700">${p.index+1}</text></g>`;
+    }
+  }
+  svg.innerHTML = html;
+}
+
+function rebuildQueue() {
+  const q = [];
+  if (state.page && state.page.scripts) {
+    for (const ps of state.page.scripts) {
+      if (ps.lines && ps.lines.length > 0) {
+        ps.lines.forEach((line, li) => q.push({ panelIndex: ps.panel_index, lineIndex: li, line, ps, isSilent: false }));
+      } else if (ps.sfx_events && ps.sfx_events.length > 0) {
+        q.push({ panelIndex: ps.panel_index, lineIndex: -1, line: null, ps, isSilent: true });
+      }
+    }
+  }
+  state.flatQueue = q;
+  document.getElementById("btnPlay").disabled = q.length === 0;
+  document.getElementById("btnExport").disabled = !(state.page && state.page.scripts && state.page.scripts.length > 0);
+  document.getElementById("cntLines").textContent = q.filter(x => !x.isSilent).length;
+  document.getElementById("cntCast").textContent = Object.keys(state.cast.members || {}).length;
+}
+function renderAll() { renderOverlay(); applyCamera(); renderScript(); renderCast(); }
+
+function renderScript() {
+  const el = document.getElementById("scriptList");
+  if (!state.page || !state.page.scripts || state.page.scripts.length === 0) {
+    el.innerHTML = `<div class="bg-ink-void border-2 border-dashed border-ink-border rounded-xl p-5 text-center font-body text-xs text-ink-muted">No script yet. Open a manga page or tap Transcribe.</div>`;
+    return;
+  }
+  el.innerHTML = state.page.scripts.map(ps => {
+    const isActPanel = ps.panel_index === state.activePanel;
+    const ambLabel = AMBIENCE_LABELS[ps.panel_ambience] || AMBIENCE_LABELS.quiet_indoor;
+    const sfxHtml = (ps.sfx_events || []).length > 0
+      ? `<div class="flex flex-wrap gap-1.5">${ps.sfx_events.map(s => `<button type="button" onclick="event.stopPropagation();playSfx('${escapeHtml(s.cue)}',0.32)" class="px-2 py-0.5 rounded-sm bg-manga-gold/15 border border-manga-gold/60 font-mono text-[10px] font-bold text-manga-gold">${s.source === "japanese" ? "🇯🇵" : "💥"} ${escapeHtml(s.label)} · ${escapeHtml(s.cue)}</button>`).join("")}</div>`
+      : "";
+    const linesHtml = (!ps.lines || ps.lines.length === 0)
+      ? `<div class="font-body text-[11px] text-ink-muted italic">Silent / visual panel</div>`
+      : ps.lines.map((ln, li) => {
+          const key = `${ps.panel_index}:${li}`;
+          const isAct = isActPanel && li === state.activeLineIdx;
+          const m = state.cast.members?.[ln.speaker];
+          const dot = m?.gender === "female" ? "#FF8A9B" : (m?.gender === "male" ? "#5EEAD4" : "#CBD5E1");
+          let body = `<div id="lrow-${ps.panel_index}-${li}" onclick="playFromLine(${ps.panel_index},${li});openMobileSection('reader')" class="p-2.5 rounded-lg border ${isAct ? "bg-manga-crimson/20 border-manga-crimson" : "bg-ink-panel border-transparent"}">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${dot}"></span>
+              <span class="font-body text-xs font-bold text-ink-text">${escapeHtml(ln.speaker)}</span>
+              <span class="px-1.5 py-0.5 rounded-sm bg-ink-elevated font-mono text-[10px] text-manga-gold">${escapeHtml(ln.emotion)} ${Math.round((ln.intensity||0)*100)}%</span>
+              <button type="button" onclick="event.stopPropagation();toggleEdit('${key}')" class="ml-auto text-ink-muted"><span class="material-symbols-outlined text-xs">edit</span></button>
+            </div>
+            <div class="font-body text-xs text-ink-text/95 leading-snug">${escapeHtml(ln.text)}</div>`;
+          if (state.editingKey === key) {
+            body += `<div class="mt-2 space-y-1.5" onclick="event.stopPropagation()">
+              <input id="ed-spk" value="${escapeHtml(ln.speaker)}" class="field-input text-xs" />
+              <textarea id="ed-txt" rows="2" class="field-input text-xs">${escapeHtml(ln.text)}</textarea>
+              <div class="flex gap-1.5">
+                <input id="ed-emo" value="${escapeHtml(ln.emotion)}" class="field-input flex-1 text-xs" />
+                <input id="ed-int" type="number" min="0" max="1" step="0.05" value="${ln.intensity}" class="field-input font-mono text-xs" style="width:76px" />
+              </div>
+              <div class="flex justify-end gap-1.5">
+                <button type="button" onclick="state.editingKey=null;renderScript()" class="px-2.5 py-1 bg-ink-elevated rounded text-xs">Cancel</button>
+                <button type="button" onclick="saveEdit(${ps.panel_index},${li})" class="px-3 py-1 bg-manga-crimson text-ink-text border border-paper-cream rounded text-xs font-bold">Save</button>
+              </div>
+            </div>`;
+          }
+          return body + `</div>`;
+        }).join("");
+    return `<div class="bg-ink-void border-2 ${isActPanel ? "border-manga-crimson" : "border-ink-border"} rounded-xl p-3 space-y-2" id="pcard-${ps.panel_index}">
+      <div class="flex items-center gap-1.5 flex-wrap" onclick="selectPanel(${ps.panel_index});openMobileSection('reader')">
+        <span class="font-display text-base tracking-wide text-ink-text">PANEL ${ps.panel_index + 1}</span>
+        <span class="px-2 py-0.5 rounded-sm bg-ink-elevated font-mono text-[10px] font-bold text-ink-muted uppercase">${escapeHtml(ps.panel_mood)}</span>
+        <span class="px-2 py-0.5 rounded-sm bg-ink-elevated border border-manga-teal/40 font-mono text-[10px] font-bold text-manga-teal">${ambLabel}</span>
+      </div>
+      ${sfxHtml}${linesHtml}
+    </div>`;
+  }).join("");
+}
+
+function toggleEdit(key) { state.editingKey = (state.editingKey === key) ? null : key; renderScript(); }
+async function saveEdit(pi, li) {
+  const body = {
+    speaker: document.getElementById("ed-spk").value.trim(),
+    text: document.getElementById("ed-txt").value.trim(),
+    emotion: document.getElementById("ed-emo").value.trim(),
+    intensity: parseFloat(document.getElementById("ed-int").value) || 0.5,
+  };
+  const r = await fetch(`/api/pages/${state.page.page_id}/panels/${pi}/lines/${li}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  if (r.ok) {
+    state.page = await r.json(); state.editingKey = null; state.audioCache.clear();
+    await fetchCast(state.page.series_id); rebuildQueue(); renderScript(); renderCast(); toast("Line updated");
+  }
+}
+
+function renderCast() {
+  const el = document.getElementById("castList");
+  const members = Object.values(state.cast.members || {});
+  document.getElementById("cntCast").textContent = members.length;
+  if (members.length === 0) {
+    el.innerHTML = `<div class="bg-ink-void border-2 border-dashed border-ink-border rounded-xl p-5 text-center font-body text-xs text-ink-muted">Transcribe a page to automatically cast character voices.</div>`;
+    return;
+  }
+  const maleV = state.voices.filter(v => v.gender === "male");
+  const femV = state.voices.filter(v => v.gender === "female");
+  el.innerHTML = members.map(m => {
+    const opts = `<optgroup label="Male Voices">${maleV.map(v=>`<option value="${v.id}" ${v.id===m.voice_id?"selected":""}>${v.id} (${v.tags.slice(0,2).join(", ")})</option>`).join("")}</optgroup>
+                  <optgroup label="Female Voices">${femV.map(v=>`<option value="${v.id}" ${v.id===m.voice_id?"selected":""}>${v.id} (${v.tags.slice(0,2).join(", ")})</option>`).join("")}</optgroup>`;
+    return `<div class="bg-ink-void border-2 border-ink-border rounded-xl p-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-body text-xs font-bold text-ink-text">${escapeHtml(m.name)}</span>
+        <span class="px-2 py-0.5 rounded-sm bg-ink-elevated font-mono text-[10px] text-manga-gold">${m.gender} · ${m.line_count}L${m.voice_locked ? " 🔒" : ""}</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <select onchange="changeVoice('${escapeHtml(m.name)}', this.value)" class="field-input flex-1 font-mono text-xs">${opts}</select>
+        <button type="button" onclick="previewVoice('${escapeHtml(m.voice_id)}')" class="px-3 py-2 bg-manga-crimson text-ink-text border border-paper-cream rounded-lg font-mono text-xs font-bold shrink-0">▶ Test</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function changeVoice(name, voiceId) {
+  const sid = state.page ? state.page.series_id : getSeriesId();
+  const r = await fetch(`/api/series/${encodeURIComponent(sid)}/cast/${encodeURIComponent(name)}/voice`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice_id: voiceId })
+  });
+  if (r.ok) { state.cast = await r.json(); state.audioCache.clear(); renderCast(); toast(`${name} → ${voiceId}`); }
+}
+async function previewVoice(voiceId) {
+  try {
+    const c = getAudioCtx(), buf = await loadAudioBuffer(`/api/voices/${voiceId}/preview`);
+    const src = c.createBufferSource(); src.buffer = buf; src.connect(c.destination); src.start();
+  } catch (e) { toast(`Preview failed: ${e.message}`); }
+}
+async function resetCast() {
+  const sid = state.page ? state.page.series_id : getSeriesId();
+  await fetch(`/api/series/${encodeURIComponent(sid)}/cast`, { method: "DELETE" });
+  state.cast = { series_id: sid, members: {} }; renderCast(); toast("Cast reset");
+}
+function selectPanel(idx) { state.activePanel = idx; renderOverlay(); applyCamera(); }
+function exportJson() {
+  if (!state.page) return;
+  const blob = new Blob([JSON.stringify({ page: state.page, cast: state.cast }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${state.page.page_id}_script.json`; a.click();
+}
+
+/* ============================================================================
+ * 7. Silence-Trimmed Zero-Lag Playback + Android Foreground Media Sync
+ * ==========================================================================*/
+function trimSilence(buf, threshold = 0.014, padSec = 0.012) {
+  const d = buf.getChannelData(0), n = d.length;
+  let start = 0, end = n - 1;
+  while (start < n && Math.abs(d[start]) < threshold) start++;
+  while (end > start && Math.abs(d[end]) < threshold) end--;
+  if (end <= start) return { offset: 0, duration: buf.duration };
+  const pad = Math.floor(padSec * buf.sampleRate);
+  start = Math.max(0, start - pad); end = Math.min(n - 1, end + pad);
+  return { offset: start / buf.sampleRate, duration: Math.max(0.05, (end - start) / buf.sampleRate) };
+}
+function loadAudioBuffer(url) {
+  if (state.audioCache.has(url)) return state.audioCache.get(url);
+  const p = fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+    .then(ab => getAudioCtx().decodeAudioData(ab));
+  state.audioCache.set(url, p);
+  p.catch(() => state.audioCache.delete(url));
+  return p;
+}
+function prefetchLines(fromIdx, count = 4) {
+  if (!state.page) return;
+  for (let i = fromIdx; i < Math.min(state.flatQueue.length, fromIdx + count); i++) {
+    const item = state.flatQueue[i];
+    if (!item.isSilent) loadAudioBuffer(`/api/pages/${state.page.page_id}/audio/${item.panelIndex}/${item.lineIndex}`).catch(() => {});
+  }
+}
+function playBufferAsync(buf, rate, token) {
+  return new Promise((resolve) => {
+    if (token !== state.playToken) return resolve();
+    const c = getAudioCtx(), { offset, duration } = trimSilence(buf);
+    const src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate; src.connect(c.destination);
+    state.activeSource = src;
+    src.onended = () => { if (state.activeSource === src) state.activeSource = null; resolve(); };
+    src.start(0, offset, duration);
+  });
+}
+
+function stopPlayback() {
+  if (state.playing && state.activeCollectionId && state.activeChapterId) {
+    saveProgressNow(state.bookPageIndex, state.activePanel, Math.max(0, state.activeLineIdx), "reading");
+  }
+  state.playToken++; state.playing = false;
+  if (state.activeSource) { try { state.activeSource.stop(); } catch {} state.activeSource = null; }
+  ambience.setSpeaking(false); ambience.stop();
+  document.getElementById("btnPlayIcon").textContent = "play_arrow";
+  document.getElementById("subtitleBar").hidden = true;
+  updateAndroidMedia(false);
+  applyCamera(); renderOverlay();
+}
+
+function togglePlay() {
+  haptic();
+  if (state.playing) { stopPlayback(); return; }
+  if (state.flatQueue.length === 0) return;
+  startPlayback((state.queuePos >= 0 && state.queuePos < state.flatQueue.length) ? state.queuePos : 0);
+}
+function playFromLine(pi, li) {
+  const idx = state.flatQueue.findIndex(x => x.panelIndex === pi && x.lineIndex === li);
+  if (idx >= 0) startPlayback(idx);
+}
+function stepLine(delta) {
+  if (state.flatQueue.length === 0) return;
+  haptic();
+  startPlayback(Math.max(0, Math.min(state.flatQueue.length - 1, (state.queuePos < 0 ? 0 : state.queuePos) + delta)));
+}
+function jumpPanel(delta) {
+  if (!state.page || state.flatQueue.length === 0) return;
+  haptic();
+  const targetP = Math.max(0, Math.min(state.page.panels.length - 1, state.activePanel + delta));
+  const idx = state.flatQueue.findIndex(x => x.panelIndex >= targetP);
+  if (idx >= 0) startPlayback(idx);
+}
+
+async function startPlayback(startIdx) {
+  stopPlayback();
+  const token = ++state.playToken;
+  state.playing = true;
+  document.getElementById("btnPlayIcon").textContent = "pause";
+
+  let lastPanel = -1;
+  for (let i = startIdx; i < state.flatQueue.length; i++) {
+    if (token !== state.playToken) return;
+    state.queuePos = i;
+    const item = state.flatQueue[i];
+    const newPanel = item.panelIndex !== lastPanel;
+    lastPanel = item.panelIndex;
+
+    state.activePanel = item.panelIndex;
+    state.activeLineIdx = item.lineIndex;
+    renderOverlay(); applyCamera(); renderScript();
+    scheduleProgressSave(state.bookPageIndex, item.panelIndex, Math.max(0, item.lineIndex), "reading");
+
+    if (state.bgOn) ambience.setScene(item.ps.panel_ambience); else ambience.stop();
+    prefetchLines(i, 4);
+
+    if (newPanel && state.sfxOn) {
+      const cues = (item.ps.sfx_events || []).map(e => e.cue).filter(Boolean);
+      if (item.line?.sfx_cue && !cues.includes(item.line.sfx_cue)) cues.unshift(item.line.sfx_cue);
+      if (cues.length > 0) {
+        if (item.isSilent) {
+          document.getElementById("subtitleBar").hidden = true;
+          document.getElementById("nowPlaying").textContent = `Panel ${item.panelIndex + 1} · SFX`;
+          document.getElementById("nowSub").textContent = cues[0];
+          await playSfx(cues[0], 0.28);
+          await new Promise(r => setTimeout(r, 120));
+          continue;
+        } else {
+          playSfx(cues[0], 0.22);
+        }
+      }
+    }
+    if (item.isSilent) { await new Promise(r => setTimeout(r, 400)); continue; }
+
+    const ln = item.line;
+    document.getElementById("subSpeaker").textContent = ln.speaker;
+    document.getElementById("subEmotion").textContent = `${ln.emotion} · ${Math.round((ln.intensity||0)*100)}%`;
+    document.getElementById("subText").textContent = ln.text;
+    document.getElementById("subtitleBar").hidden = false;
+    document.getElementById("nowPlaying").textContent = `${ln.speaker}: ${ln.text}`;
+    document.getElementById("nowSub").textContent = `Panel ${item.panelIndex + 1} · ${ln.emotion}`;
+    updateAndroidMedia(true, ln.speaker, ln.text);
+
+    ambience.setSpeaking(true);
+    try {
+      const buf = await loadAudioBuffer(`/api/pages/${state.page.page_id}/audio/${item.panelIndex}/${item.lineIndex}`);
+      await playBufferAsync(buf, state.rate, token);
+    } catch (e) {
+      toast(`Voice error: ${e.message}`);
+      await new Promise(r => setTimeout(r, 900));
+    }
+    ambience.setSpeaking(false);
+    if (token !== state.playToken) return;
+
+    const nextItem = state.flatQueue[i + 1];
+    await new Promise(r => setTimeout(r, nextItem && nextItem.panelIndex === item.panelIndex ? 35 : 110));
+  }
+
+  if (token !== state.playToken) return;
+  if (state.book && state.autoNext) {
+    if (state.bookPageIndex + 1 < state.book.page_count) {
+      await goBookPage(state.bookPageIndex + 1, true);
+      return;
+    } else {
+      await finishCurrentChapter(true);
+      return;
+    }
+  }
+  stopPlayback();
+  document.getElementById("nowSub").textContent = "Finished page";
+}
+
+function toggleSfx() {
+  state.sfxOn = !state.sfxOn;
+  const b = document.getElementById("btnSfx");
+  b.textContent = state.sfxOn ? "SFX: ON" : "SFX: OFF";
+  b.className = state.sfxOn
+    ? "flex-1 py-2 rounded-lg bg-manga-crimson text-ink-text border border-paper-cream font-mono text-xs font-bold"
+    : "flex-1 py-2 rounded-lg bg-ink-panel text-ink-muted border border-ink-border font-mono text-xs font-bold";
+}
+function toggleBg() {
+  state.bgOn = !state.bgOn;
+  const b = document.getElementById("btnBg");
+  b.textContent = state.bgOn ? "Ambience: ON" : "Ambience: OFF";
+  b.className = state.bgOn
+    ? "flex-1 py-2 rounded-lg bg-ink-elevated text-manga-rose border border-manga-rose font-mono text-xs font-bold"
+    : "flex-1 py-2 rounded-lg bg-ink-panel text-ink-muted border border-ink-border font-mono text-xs font-bold";
+  ambience.enabled = state.bgOn; ambience.applyMaster(0.25);
+}
+function onBgVol(v) {
+  state.bgVol = parseFloat(v);
+  document.getElementById("bgVolLabel").textContent = `${Math.round((state.bgVol / 0.6) * 100)}%`;
+  ambience.volume = state.bgVol; ambience.applyMaster(0.15);
+}
+
+init();
+</script>
+</body>
+</html>
